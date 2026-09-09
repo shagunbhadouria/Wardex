@@ -1,0 +1,142 @@
+name: SentinelAI CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  stage-1-test-and-quality-gate:
+    name: "Stage 1: Quality Gate & Tests"
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sentinelai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sentinelai_test
+      REDIS_URL: redis://localhost:6379/0
+      GROQ_API_KEY: mock_key_for_testing
+      ENVIRONMENT: test
+      # Phase 4: real RS256 test keypair, not a production secret — used
+      # only to sign/verify JWTs in CI. Regenerate freely; nothing in
+      # this repo or any deployed environment trusts this specific key.
+      GOOGLE_CLIENT_ID: test_client_id
+      GOOGLE_CLIENT_SECRET: test_client_secret
+      METRICS_API_KEY: test_metrics_api_key
+      JWT_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDDvFD2kPNMvunL\nt0Isjz36y+OEFhwNFfLlauUxDkqu618AvSLh/ImLtl248DzucxOX9vaUsTDCI5zL\njoajiG+1UsSbo2mTjOIkYsSDvK8csDtLIMnAbTY1jc0cgd5aBBHvW6r0CySBPPsC\nYut3hkJionKTl4wrVLIwlF5W8NZCThsaXwudj8iwbJmNvWQhD09KSuZLb5ogUWNM\nUOyXEHdXrXzHvcIrKS8kBtpVnQVdK0tI9sLSIYHSw/wL51oo3nuH1PytpH9lluyQ\nv8BCL51iewAJiv2ZZDAc2HlO1hMtys/tKyLDzvmWxLby+v/v+zr//HL5P8AqP6r/\nCsa7pIxjAgMBAAECgf8Jwngo4j6KszZ8ppeH+5x15OHctC51pcCj7Arq7st/OJeT\nJo/S8Q/qqzw9VsxJj+vTmOY6KW5yIZCv4PLzyxYDEqT3O9RTHbM3/x4nr6o4w/ow\n4uodU80y/IS2I2k+ItezCJPI4qc6nUhBIYBf7cpSiiFoo/ikitDQMeD6zyWFdAz3\nQKWYAVSwePaMfyouXPtQQVHB4QhV2q9yMsU6NB7r9Na84AASqjXnr7zHxmMhsh0u\nUV/r1tlKBt2/7Xlne0qGF3FniQSCjc2458izYms02iH2qbPf6R82lNrQsPYBNeCR\n2d6PbC8f0N3xzP2QNDTPm+UdldUa0kKbCyxRrskCgYEA6bzpAUGuMQEsSjU7FTqT\nUw6oF2utbPjH5zBZtExhn20g79BaGb8kAgmPoekcPrRSjSaJmtxA48ugQmzwDqZF\nujJo8GqInGidiw+znOCpLSpQcIurQdo9iqBbRJF+PIx5iB5+oehf76BL7Dd17kMB\naP94uBsr/KjlFaHc0M8aZ98CgYEA1mDRkZIMZS8RA2prvS1L5As8dPbpyB4ClMJH\n0WBwagxkhh9XNwiPatEHPTfB1rCeurV9JYY7WWNLFDjs56gNwmezf11/9PUNC75U\nkLyGZrpnAOduGMgWMu3K4nY6HZyzNJ8JJzUixAJFDz4OCl/vGtiR4pqjjY4yO2Zs\nNEDUu/0CgYAaFPNnKX4Xh8r6aOAz6TphTURigKh0fXpJCPMplFBcat//Ap/bOaH5\n/Dkj1xBIyvRfPcqjFirDgIhcgS10ZQdo1JEzKqAd2+qghtsDCWq3WH5rYJp2mbS+\nUFB+4UFV3lL9ZnG4/WYfJiLys+mb8awpnEBLQvTwl6QgetRaFJIcvwKBgQC/XNuV\nqx4/cD0qpGOaEgYNgW4tJn9XMFqzeZ1sLD8MmxVcmDtdF9oVypNAtTXls/Fszzbw\nORtfVoAdhBcNTvlBURpslgTzn49OrU6FiJQcvUXXC78+hdUzDwstDcYgytE5JsGf\n6xGmkDQfQBB+eFZSy4GmGs3mPUlftrTeDAUZ7QKBgQCHunWJ9rERkEyF9fgWT2f6\nAYUDQTlaYPia6PE+9mgyHTTB95rbHOcC8YQTYoQjmNJeJekyvWA3xJ/Z27KxQKP4\nQ5+2UnSHseU8/dEFG2OELXv53RfkwEN9h7rces0AF0o4+Jc5SzjntoiLCgfgfsfn\ng0is1jjrEZNEUsxII8JS7w==\n-----END PRIVATE KEY-----\n"
+      JWT_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw7xQ9pDzTL7py7dCLI89\n+svjhBYcDRXy5WrlMQ5KrutfAL0i4fyJi7ZduPA87nMTl/b2lLEwwiOcy46Go4hv\ntVLEm6Npk4ziJGLEg7yvHLA7SyDJwG02NY3NHIHeWgQR71uq9AskgTz7AmLrd4ZC\nYqJyk5eMK1SyMJReVvDWQk4bGl8LnY/IsGyZjb1kIQ9PSkrmS2+aIFFjTFDslxB3\nV618x73CKykvJAbaVZ0FXStLSPbC0iGB0sP8C+daKN57h9T8raR/ZZbskL/AQi+d\nYnsACYr9mWQwHNh5TtYTLcrP7Ssiw875lsS28vr/7/s6//xy+T/AKj+q/wrGu6SM\nYwIDAQAB\n-----END PUBLIC KEY-----\n"
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run Flake8 Linter
+        run: flake8 app --max-line-length=88 --extend-ignore=E203,W503
+
+      - name: Run Isort Import Check
+        run: isort --check-only app
+
+      - name: Run Mypy Type Checking
+        run: mypy app
+
+      - name: Apply Database Migrations
+        # TECH DEBT FIX (Phase 4): this step was missing entirely before
+        # now — conftest.py's own docstring already assumed "CI and
+        # local runs must run `alembic upgrade head` against the test
+        # database before pytest," but no CI step ever did it. Tests
+        # using db_session apparently passed regardless because nothing
+        # in this suite before Phase 4 both required a table only
+        # migrations create AND ran against a guaranteed-fresh Postgres
+        # service container in the same job. Real gap, not something
+        # this phase introduced — closed here since Phase 4's own tests
+        # (users table) are the first to depend on it explicitly.
+        run: alembic upgrade head
+
+      - name: Run Tests with Coverage
+        run: pytest app/ --cov=app --cov-report=term-missing
+
+      - name: Secret Scan (detect-secrets)
+        run: |
+          if [ ! -f .secrets.baseline ]; then
+            echo "::error::.secrets.baseline is missing. Generate one with"
+            echo "::error::'detect-secrets scan > .secrets.baseline' and commit it —"
+            echo "::error::this check must not silently no-op."
+            exit 1
+          fi
+          # 'detect-secrets audit' is interactive-only (calls input() to ask
+          # a human to label each finding) and crashes with an unhandled
+          # EOFError the moment there's a real finding on a non-interactive
+          # runner like this one — verified locally, not assumed.
+          # 'detect-secrets scan --baseline' is also wrong here: it always
+          # exits 0 and only rewrites the baseline file in place, so it
+          # can't gate a build either — also verified locally, not assumed.
+          # 'detect-secrets-hook --baseline' is the actual CI-safe command:
+          # non-interactive, exits 1 on any secret not already accounted
+          # for in the baseline. It's also what .pre-commit-config.yaml
+          # already runs locally, so CI now checks the same thing the same
+          # way instead of silently checking nothing.
+          # Note: the hook refuses to run against an *unstaged* baseline
+          # (protects against someone editing .secrets.baseline locally
+          # without committing it) — not an issue here, since
+          # actions/checkout always gives a working tree matching HEAD.
+          find app -name '*.py' -print0 | xargs -0 detect-secrets-hook --baseline .secrets.baseline
+
+  stage-2-build-and-push:
+    name: "Stage 2: Build & Tag Container"
+    needs: stage-1-test-and-quality-gate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: actions/setup-buildx-action@v3
+
+      - name: Build Docker Image
+        run: |
+          docker build --target production -t sentinelai-api:${{ github.sha }} .
+
+  stage-3-deploy:
+    name: "Stage 3: Automated Deploy"
+    needs: stage-2-build-and-push
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        run: |
+          echo "Triggering automated deploy to Render..."

@@ -1,0 +1,79 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Testing & Linting
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# ML Models & Artifacts (Rule R-20)
+models/*
+!models/.gitkeep
+mlruns/
+.mlflow/
+
+# Secrets & Keys (Rule R-51) — local test JWT keypairs generated during
+# manual verification (see CHANGELOG.md Phase 4 entry) must never be
+# committed, even though they are non-production test fixtures.
+*.pem
+*.key
+
+# Rendered Grafana datasource (contains real DB credentials — see
+# grafana/render_datasources.py; only the .template is tracked)
+grafana/provisioning/datasources/datasources.yml
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.next/

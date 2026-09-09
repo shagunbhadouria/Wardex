@@ -1,0 +1,102 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelai"
+version = "1.0.0"
+description = "Autonomous Operational Intelligence Platform"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.1",
+    "pydantic>=2.7.4",
+    "pydantic-settings>=2.3.4",
+    "celery>=5.4.0",
+    "redis>=5.0.7",
+    "SQLAlchemy>=2.0.31",
+    "alembic>=1.13.2",
+    "psycopg2-binary>=2.9.9",
+    "asyncpg>=0.29.0",
+    "scikit-learn>=1.5.1",
+    "xgboost>=2.1.0",
+    "numpy<2.0.0",
+    "pandas>=2.2.2",
+    "langgraph>=0.1.9",
+    "langchain>=0.2.7",
+    "langchain-core>=0.2.43",
+    "langchain-groq>=0.1.6",
+    "groq>=0.9.0",
+    "httpx>=0.27.0",
+    "authlib>=1.3.1",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "slowapi>=0.1.9",
+    "structlog>=24.2.0",
+    "prometheus-client>=0.20.0",
+    "docker>=7.1.0",
+]
+# NOTE: this list must stay identical in substance to requirements.txt.
+# requirements.txt is the pinned, authoritative dependency set (Blueprint
+# v2 Section 2.2) — this array exists only so `pip install -e .` works for
+# editable installs. Do not add prophet, spacy, sentence-transformers,
+# mlflow, or pgvector (the Python client) here: all four were explicitly
+# cut in Blueprint v2 Section 0 and are not imported anywhere in app/.
+
+[tool.black]
+line-length = 88
+target-version = ['py311']
+include = '\.pyi?$'
+
+[tool.isort]
+profile = "black"
+line_length = 88
+multi_line_output = 3
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+ignore_missing_imports = true
+
+# TECH DEBT: TYPE-002 — arg-type is disabled for test files only.
+# Root cause: SQLAlchemy's classic declarative_base()+Column() pattern
+# (used throughout this codebase, not SQLAlchemy 2.0's Mapped[]/
+# mapped_column() syntax) makes mypy see class-level attributes as
+# Column[T] but instance-level attributes as plain T. Every test in
+# this codebase passes instance attributes (e.g. some_service.id) into
+# repository methods typed to accept plain UUID/str/etc — correct at
+# runtime, a false positive statically. Confirmed via SQLAlchemy's own
+# docs (docs.sqlalchemy.org/en/20/orm/extensions/mypy.html) before
+# adding this override, not guessed: the SQLAlchemy Mypy plugin is
+# itself deprecated and explicitly NOT the recommended fix; the real
+# fix is migrating every model to Mapped[]/mapped_column() syntax,
+# which is a deliberate, larger architectural change (see TYPE-001 in
+# app/services/test_models.py for the same reasoning at smaller scale).
+# Scoped to test_*.py only — arg-type stays fully enforced everywhere
+# else, including the repositories and models themselves, so a genuine
+# argument-type bug in application code is still caught.
+[[tool.mypy.overrides]]
+module = [
+    "app.services.test_repository",
+    "app.services.test_models",
+    "app.ingestion.test_repository",
+    "app.ingestion.test_models",
+    "app.deployment_risk.test_repository",
+    "app.deployment_risk.test_models",
+    "app.incident_analysis.test_repository",
+    "app.incident_analysis.test_models",
+    "app.incident_analysis.test_llm_call_log",
+    "app.healing.test_models",
+]
+disable_error_code = ["arg-type"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra -q --cov=app --cov-report=term-missing"
+testpaths = [
+    "app",
+]
+python_files = ["test_*.py", "*_test.py"]
