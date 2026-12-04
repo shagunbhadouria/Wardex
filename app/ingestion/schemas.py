@@ -11,20 +11,45 @@ app.ingestion -> app.services, never the reverse (Rule R-48).
 """
 
 from datetime import datetime
+from math import isfinite
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class MetricSnapshotCreate(BaseModel):
-    """Request body for POST /services/:id/metrics."""
+    """Request body for POST /services/:id/metrics.
+
+    Real bug found and fixed during Phase 6 error review, confirmed
+    live before this validator existed: standard JSON forbids
+    Infinity/NaN literals, but Python's own json module (used by many
+    HTTP clients, including Python's requests/httpx under some
+    configurations) will happily emit and parse them, and bare `float`
+    fields accept them with zero complaint from Pydantic by default.
+    An `Infinity` sent as cpu_percent passed this schema, was persisted
+    to Postgres successfully (floats accept it), and then crashed the
+    real Celery scoring task with an unhandled
+    `ValueError: Input X contains infinity` from scikit-learn — after
+    exhausting 3 retries, since the same bad value would fail identically
+    every time (R-31: validation belongs at the boundary, not
+    discovered three retries deep in a background worker).
+    """
 
     cpu_percent: float
     memory_percent: float
     error_rate: float
     api_latency_ms: float
     request_count: int = 0
+
+    @field_validator("cpu_percent", "memory_percent", "error_rate", "api_latency_ms")
+    @classmethod
+    def _reject_non_finite(cls, value: float) -> float:
+        if not isfinite(value):
+            raise ValueError(
+                "must be a finite number (Infinity and NaN are not accepted)"
+            )
+        return value
 
 
 class MetricSnapshotResponse(BaseModel):

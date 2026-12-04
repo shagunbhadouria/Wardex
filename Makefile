@@ -12,7 +12,19 @@ help:
 	@echo "  make seed         Seed database with demo dataset"
 	@echo "  make clean        Remove cache, build, and bytecode artifacts"
 	@echo ""
-	@echo "  (make train-models returns in Phase 6 — ML models don't exist yet)"
+	@echo "  make train-models Train Isolation Forest + XGBoost on synthetic data"
+	@echo "  make train-models-docker Same, inside the api container (docker compose)"
+
+train-models:
+	python scripts/train_isolation_forest.py
+	python scripts/train_xgboost.py
+
+# docker-compose bind-mounts the repo over /app, which hides the models
+# trained into the image. Training through the container writes into the
+# mounted ./models, so both api and worker see the artifacts.
+train-models-docker:
+	docker compose run --rm sentinelai-api python scripts/train_isolation_forest.py
+	docker compose run --rm sentinelai-api python scripts/train_xgboost.py
 
 dev:
 	docker compose up

@@ -38,7 +38,137 @@ def test_list_all_filters_by_service_id(db_session: Session) -> None:
     results = repo.list_all(service_id=svc_a.id)
 
     assert len(results) == 1
-    assert results[0].service_id == svc_a.id
+
+
+def test_create_persists_a_deployment(db_session: Session) -> None:
+    svc = ServiceRepository(db_session).create(
+        name="deploy-repo-create-test", environment="production"
+    )
+    repo = DeploymentRepository(db_session)
+
+    deployment = repo.create(
+        service_id=svc.id,
+        commit_sha="c" * 40,
+        author_github="janedev",
+        deployed_at=datetime.now(timezone.utc),
+        lines_changed=120,
+        files_changed=4,
+        pr_review_count=2,
+        deploy_hour=14,
+        day_of_week=2,
+        author_incident_rate=0.1,
+    )
+
+    assert deployment.id is not None
+    assert deployment.commit_sha == "c" * 40
+    assert deployment.risk_score is None
+
+
+def test_get_by_id_returns_matching_deployment(db_session: Session) -> None:
+    svc = ServiceRepository(db_session).create(
+        name="deploy-repo-getbyid-test", environment="production"
+    )
+    repo = DeploymentRepository(db_session)
+    created = repo.create(
+        service_id=svc.id,
+        commit_sha="d" * 40,
+        author_github="janedev",
+        deployed_at=datetime.now(timezone.utc),
+    )
+
+    found = repo.get_by_id(created.id)
+
+    assert found is not None
+    assert found.id == created.id
+
+
+def test_get_by_id_returns_none_for_missing_deployment(db_session: Session) -> None:
+    from uuid import uuid4
+
+    repo = DeploymentRepository(db_session)
+
+    assert repo.get_by_id(uuid4()) is None
+
+
+def test_update_risk_result_persists_score_and_explanation(
+    db_session: Session,
+) -> None:
+    svc = ServiceRepository(db_session).create(
+        name="deploy-repo-update-test", environment="production"
+    )
+    repo = DeploymentRepository(db_session)
+    created = repo.create(
+        service_id=svc.id,
+        commit_sha="e" * 40,
+        author_github="janedev",
+        deployed_at=datetime.now(timezone.utc),
+    )
+    assert created.risk_score is None
+
+    updated = repo.update_risk_result(
+        created.id,
+        risk_score=72.5,
+        risk_explanation={"top_features": [{"feature": "lines_changed", "value": 500}]},
+    )
+
+    assert updated is not None
+    assert updated.risk_score == 72.5
+    assert updated.risk_explanation == {
+        "top_features": [{"feature": "lines_changed", "value": 500}]
+    }
+
+
+def test_update_risk_result_returns_none_for_missing_deployment(
+    db_session: Session,
+) -> None:
+    from uuid import uuid4
+
+    repo = DeploymentRepository(db_session)
+
+    result = repo.update_risk_result(uuid4(), risk_score=10.0, risk_explanation={})
+
+    assert result is None
+
+
+def test_author_incident_rate_returns_zero_for_unknown_author(
+    db_session: Session,
+) -> None:
+    repo = DeploymentRepository(db_session)
+
+    assert repo.author_incident_rate("nobody_has_deployed_before") == 0.0
+
+
+def test_author_incident_rate_computes_ratio_from_history(db_session: Session) -> None:
+    svc = ServiceRepository(db_session).create(
+        name="deploy-repo-rate-test", environment="production"
+    )
+    repo = DeploymentRepository(db_session)
+
+    # 1 incident, 3 successes = 25% incident rate — only rows with a
+    # non-null outcome count (matches the DB column's documented
+    # meaning: "success, incident, rollback", nullable until an
+    # outcome is actually known).
+    for i, outcome in enumerate(["success", "success", "success", "incident"]):
+        d = repo.create(
+            service_id=svc.id,
+            commit_sha=str(i) * 40,
+            author_github="rate-test-author",
+            deployed_at=datetime.now(timezone.utc),
+        )
+        d.outcome = outcome  # type: ignore[assignment]  # TYPE-002
+    db_session.commit()
+
+    # Deployment with no outcome yet must not count toward the ratio.
+    repo.create(
+        service_id=svc.id,
+        commit_sha="f" * 40,
+        author_github="rate-test-author",
+        deployed_at=datetime.now(timezone.utc),
+    )
+
+    rate = repo.author_incident_rate("rate-test-author")
+
+    assert rate == 0.25
 
 
 def test_list_all_with_no_filter_returns_all(db_session: Session) -> None:

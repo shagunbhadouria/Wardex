@@ -1,36 +1,42 @@
 """Deployment routes (Blueprint v2 Section 2.4).
 
-Phase 2 stubs: accept the locked request/response shape, return the
-standard envelope. GitHub HMAC verification and XGBoost risk scoring
-are wired up in Phase 6 — see R-69/R-77. DB reads for GET /deployments
-are still a stub too (Phase 3's ORM/repository for this table exist —
-deployment_risk/models.py, repository.py — but the route itself was
-never wired to them; that's separate, later-phase scope, not fixed
-here).
+Routes only verify, validate and delegate to DeploymentService
+(Blueprint 3.2). HMAC verification lives in app.deployment_risk.security,
+payload parsing in app.deployment_risk.payload_parser, persistence and
+async XGBoost dispatch in app.deployment_risk.service.
 
-TECH DEBT FIX (Phase 3/4 final audit): JWT auth was missing from
-GET /deployments despite the locked contract requiring it
-unconditionally — the requirement doesn't wait for the underlying data
-to be real. Added here even though the route still returns a stub
-empty list, since an unauthenticated endpoint is a real gap regardless
-of whether the data behind it is fake yet.
+service_id RESOLUTION (Phase 5 session's deferred decision, resolved
+here): a required `service_id` query param on the webhook URL. GitHub
+lets you set a distinct payload URL per repository's webhook config
+(Settings -> Webhooks -> Payload URL), so the realistic setup is one
+webhook per repo pointing at
+`https://.../api/v1/deployments/webhook?service_id=<uuid>` — no
+fragile repo-name-to-service-name matching, no guessing a mapping
+scheme the payload itself doesn't carry. This is additive to the
+locked contract (the Request column just says "GitHub payload", no
+query string specified either way), not a contract change.
 
-GitHub HMAC verification on POST /webhook is intentionally still
-missing — that's real signature-verification logic (R-54), a
-meaningfully different kind of work than attaching an existing
-Depends(), and is Phase 6 scope per this file's own docstring, not
-something to bolt on incompletely here.
+GET /deployments: now reads from PostgreSQL for real via
+DeploymentRepository.list_all() — the Phase 3 stub note ("route was
+never wired to them") is resolved; JWT auth (added Phase 3/4 final
+audit) is unchanged.
 """
 
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
+from app.database import get_db
+from app.deployment_risk.payload_parser import load_json_object
 from app.deployment_risk.schemas import (
     DeploymentListResponse,
+    DeploymentResponse,
     DeploymentWebhookResponse,
 )
+from app.deployment_risk.security import verify_github_signature
+from app.deployment_risk.service import DeploymentService
 from app.shared.rate_limit import limiter
 from app.shared.types import ApiResponse
 
@@ -46,23 +52,38 @@ router = APIRouter(prefix="/deployments", tags=["Deployments"])
 @limiter.limit("100/minute")
 async def deployment_webhook(
     request: Request,
+    service_id: UUID = Query(
+        ...,
+        description=(
+            "Which SentinelAI service this deployment belongs to. Set this "
+            "in the repo's GitHub webhook Payload URL as ?service_id=<uuid>."
+        ),
+    ),
+    db: Session = Depends(get_db),
 ) -> ApiResponse[DeploymentWebhookResponse]:
-    """Phase 2 stub — HMAC signature verification (R-54) and XGBoost
-    scoring are wired up in Phase 6. This stub only acknowledges receipt.
+    """Verifies the GitHub HMAC signature, then records the deployment
+    and dispatches async scoring.
 
-    Deliberately NOT gated behind get_current_user/require_api_key:
-    the contract specifies GitHub HMAC auth here, a distinct mechanism
-    (signature over the raw request body, not a bearer credential) that
-    doesn't exist yet — adding JWT or API-key auth instead would
-    contradict the locked contract rather than complete it.
+    Auth is the HMAC signature over the raw body (not a bearer token), so
+    the raw bytes are read and verified before any JSON parsing.
+
+    TECH DEBT: OBS-003 — scoring is async (Blueprint 2.1), so risk_score
+    is None in this 202 response. Blueprint 1.5's "< 800ms webhook to
+    score displayed" is met on compute (~150ms measured) but has no
+    retrieval mechanism yet: no GET /deployments/:id in the locked
+    contract, and the `deployment_scored` WebSocket event lands with the
+    real-time work in a later phase.
     """
-    if await request.body():
-        await request.json()
+    raw_body = await request.body()
+    verify_github_signature(raw_body, request.headers.get("X-Hub-Signature-256"))
+    payload = load_json_object(raw_body)
+
+    deployment = DeploymentService(db).record_push(service_id, payload)
     return ApiResponse[DeploymentWebhookResponse](
         success=True,
         data=DeploymentWebhookResponse(
-            deployment_id=uuid4(),
-            risk_score=0.0,
+            deployment_id=deployment.id,  # type: ignore[arg-type]
+            risk_score=None,
             risk_explanation=None,
         ),
     )
@@ -78,12 +99,14 @@ async def list_deployments(
     request: Request,
     service_id: UUID | None = None,
     limit: int = 50,
+    db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ) -> ApiResponse[DeploymentListResponse]:
-    """Phase 2 stub — reads from PostgreSQL are wired up in a later
-    phase. JWT auth added in the Phase 3/4 final audit; response body
-    is still a hardcoded empty list either way."""
+    """Reads real deployment rows from PostgreSQL."""
+    deployments = DeploymentService(db).list_deployments(service_id, limit)
     return ApiResponse[DeploymentListResponse](
         success=True,
-        data=DeploymentListResponse(deployments=[]),
+        data=DeploymentListResponse(
+            deployments=[DeploymentResponse.model_validate(d) for d in deployments]
+        ),
     )

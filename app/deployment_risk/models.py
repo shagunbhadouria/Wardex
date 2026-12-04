@@ -26,6 +26,22 @@ from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.sql import func
 
+# Registers `services` and `incidents` on Base.metadata before this
+# module's ForeignKey("services.id") / ForeignKey("incidents.id") ever
+# need to resolve. Without these, whether Deployment's FKs resolve
+# depends entirely on some OTHER module having already imported
+# app.services.models / app.incident_analysis.models first — true by
+# accident in most contexts (app.main imports every route module
+# transitively) but false in a real, reproducible case found during
+# Phase 6: a test file that imports Deployment before pytest happens to
+# have collected anything from app.incident_analysis, or a Celery
+# worker process that only imports what app.celery_app's `include=[...]`
+# lists (same root-cause class as the fix already made in
+# app.ingestion.tasks / app.deployment_risk.tasks for the services FK —
+# this is the same bug, on the incidents FK, now fixed at its actual
+# source instead of downstream in every importer).
+import app.incident_analysis.models  # noqa: F401,E402
+import app.services.models  # noqa: F401,E402
 from app.database import Base
 
 
@@ -40,9 +56,7 @@ class Deployment(Base):
         default=uuid.uuid4,
         server_default=func.gen_random_uuid(),
     )
-    service_id = Column(
-        UUID(as_uuid=True), ForeignKey("services.id"), nullable=False
-    )
+    service_id = Column(UUID(as_uuid=True), ForeignKey("services.id"), nullable=False)
     commit_sha = Column(String(40), nullable=False)
     author_github = Column(String(100), nullable=False)
 
@@ -65,8 +79,6 @@ class Deployment(Base):
     # TECH DEBT: DB-003 — RESOLVED. FK constraint is added at the DB
     # level by migration 6ce7fb2f0e38 (incidents didn't exist yet when
     # this table was first created — see that migration's docstring).
-    incident_id = Column(
-        UUID(as_uuid=True), ForeignKey("incidents.id"), nullable=True
-    )
+    incident_id = Column(UUID(as_uuid=True), ForeignKey("incidents.id"), nullable=True)
 
     deployed_at = Column(DateTime(timezone=True), nullable=False)

@@ -1,14 +1,18 @@
 """Repository for the `deployments` table (Blueprint v2 3.2).
 
-Read-only for now — deliberately no create()/score() methods. Those
-belong to Phase 6 (XGBoost risk scoring, which POST /deployments/webhook
-will call once it exists) — adding them here now would be unbacked
-speculative code, not real Phase 3 scope.
+create()/update_risk_result() added in Phase 6 — deliberately absent
+before now (see git history / CHANGELOG): adding them in Phase 3 would
+have been unbacked speculative code, since nothing could call them
+until the webhook's HMAC verification, payload parsing, and service_id
+resolution scheme existed too. Phase 6 built all of that together (the
+same "one unit of work" reasoning Phase 5's session logged in
+app.deployment_risk.routes' docstring), so these methods land now.
 """
 
 from typing import Optional
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.deployment_risk.models import Deployment
@@ -27,3 +31,101 @@ class DeploymentRepository:
         if service_id is not None:
             query = query.filter(Deployment.service_id == service_id)
         return query.order_by(Deployment.deployed_at.desc()).limit(limit).all()
+
+    def create(
+        self,
+        *,
+        service_id: UUID,
+        commit_sha: str,
+        author_github: str,
+        deployed_at,
+        lines_changed: Optional[int] = None,
+        files_changed: Optional[int] = None,
+        pr_review_count: Optional[int] = None,
+        deploy_hour: Optional[int] = None,
+        day_of_week: Optional[int] = None,
+        author_incident_rate: Optional[float] = None,
+    ) -> Deployment:
+        """Persists a new deployment row at webhook-receipt time.
+
+        Feature columns are optional here (nullable on the model,
+        Blueprint 2.3) since a row can legitimately exist between
+        webhook receipt and XGBoost scoring — the async task fills
+        risk_score/risk_explanation afterward via
+        update_risk_result(), same two-phase pattern as
+        MetricSnapshotRepository.create() + update_anomaly_result()
+        from Phase 5.
+        """
+        deployment = Deployment(
+            service_id=service_id,
+            commit_sha=commit_sha,
+            author_github=author_github,
+            deployed_at=deployed_at,
+            lines_changed=lines_changed,
+            files_changed=files_changed,
+            pr_review_count=pr_review_count,
+            deploy_hour=deploy_hour,
+            day_of_week=day_of_week,
+            author_incident_rate=author_incident_rate,
+        )
+        self.db.add(deployment)
+        self.db.commit()
+        self.db.refresh(deployment)
+        return deployment
+
+    def get_by_id(self, deployment_id: UUID) -> Optional[Deployment]:
+        """Re-reads a deployment row by ID — same reason as
+        MetricSnapshotRepository.get_by_id() in Phase 5: the Celery
+        scoring task can't carry a live ORM object across the message
+        boundary (task_serializer="json")."""
+        return self.db.query(Deployment).filter(Deployment.id == deployment_id).first()
+
+    def update_risk_result(
+        self,
+        deployment_id: UUID,
+        *,
+        risk_score: float,
+        risk_explanation: dict,
+    ) -> Optional[Deployment]:
+        """Persists the XGBoost scoring result. Returns None (no-op) if
+        the row no longer exists — same race-tolerance reasoning as
+        MetricSnapshotRepository.update_anomaly_result()."""
+        deployment = self.get_by_id(deployment_id)
+        if deployment is None:
+            return None
+        deployment.risk_score = risk_score  # type: ignore[assignment]  # TYPE-002
+        deployment.risk_explanation = risk_explanation  # type: ignore  # TYPE-002
+        self.db.commit()
+        self.db.refresh(deployment)
+        return deployment
+
+    def author_incident_rate(self, author_github: str) -> float:
+        """Computes the author_incident_rate feature (Blueprint 2.3
+        Feature 6: "computed from author's deploy history") from this
+        author's own past deployments: incidents / total deployments,
+        excluding the deployment currently being scored (it hasn't
+        happened yet at scoring time).
+
+        Returns 0.0 for an author with no prior deployment history —
+        an honest "no evidence either way" default, not an assumed-safe
+        0.0 that would silently underweight a brand-new author's risk;
+        this is the same neutral-default reasoning as returning None
+        rather than guessing when a metric snapshot has no trained
+        model to score against (app.ingestion.tasks._score).
+        """
+        total = (
+            self.db.query(func.count(Deployment.id))
+            .filter(Deployment.author_github == author_github)
+            .filter(Deployment.outcome.isnot(None))
+            .scalar()
+        )
+        if not total:
+            return 0.0
+        incidents = (
+            self.db.query(func.count(Deployment.id))
+            .filter(Deployment.author_github == author_github)
+            .filter(Deployment.outcome == "incident")
+            .scalar()
+        )
+        rate: float = round((incidents or 0) / total, 4)
+        return rate

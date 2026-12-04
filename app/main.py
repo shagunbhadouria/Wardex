@@ -14,6 +14,7 @@ from app.deployment_risk.routes import router as deployments_router
 from app.incident_analysis.routes import router as incidents_router
 from app.ingestion.routes import router as ingestion_router
 from app.services.routes import router as services_router
+from app.shared.health import get_service_health
 from app.shared.logging import logger, setup_logging
 from app.shared.middleware import RequestIdMiddleware, register_error_handlers
 from app.shared.rate_limit import limiter
@@ -64,12 +65,16 @@ def create_app() -> FastAPI:
     # All 13 route stubs are registered. Real DB reads (Phase 3) are wired
     # for services/ingestion; auth (Phase 4: JWT + Google OAuth + rate
     # limiting) is wired on /auth/google, /auth/refresh, and available via
-    # app.auth.dependencies for any other route that needs it. Celery
-    # dispatch and ML scoring (Phase 5-6), and LLM analysis (Phase 7) are
-    # still stubs — see R-69/R-77. /health is deliberately unversioned
-    # (v2's endpoint table lists it as GET /health, no prefix) since load
-    # balancers and container orchestrators probe it and shouldn't need
-    # to track API versions.
+    # app.auth.dependencies for any other route that needs it. Metric
+    # ingestion now dispatches real Celery scoring tasks off the request
+    # path (Phase 5 — app.ingestion.tasks); the score itself is still a
+    # stub pending Isolation Forest (Phase 6). The deployment webhook's
+    # DB write, HMAC verification, and XGBoost scoring remain Phase 6
+    # scope together — see app.deployment_risk.routes docstring. LLM
+    # analysis (Phase 7) is still stubs — see R-69/R-77. /health is
+    # deliberately unversioned (v2's endpoint table lists it as GET
+    # /health, no prefix) since load balancers and container
+    # orchestrators probe it and shouldn't need to track API versions.
     app.include_router(auth_router, prefix=API_V1_PREFIX)
     app.include_router(services_router, prefix=API_V1_PREFIX)
     app.include_router(ingestion_router, prefix=API_V1_PREFIX)
@@ -84,18 +89,31 @@ def create_app() -> FastAPI:
         tags=["System"],
     )
     async def health_check() -> ApiResponse[HealthStatus]:
-        """Returns application startup and connectivity health status."""
-        # TECH DEBT: OBS-001 — /health returns a hardcoded status and does
-        # not check db/redis/celery/groq connectivity, unlike the shape
-        # specified in Blueprint v2 Section 2.4 ({ status, services: { db,
-        # redis, celery, groq } }). This is a stub: those clients don't
-        # exist yet. Wire real connectivity checks in Phase 5 (Ingestion
-        # Pipeline) once the DB/Redis/Celery clients are built — see R-89.
+        """Returns application startup and connectivity health status.
+
+        TECH DEBT OBS-001 RESOLVED (Phase 5): db/redis/celery are now
+        real round-trip checks (app.shared.health), not hardcoded
+        values — see R-89. `groq` is still omitted, honestly, since
+        that client doesn't exist until Phase 7 (Incident Analysis).
+
+        overall `status` is "healthy" only if every checked service is
+        healthy, "degraded" if some are down, matching the spirit of
+        R-89 ("a health check that returns 200 while the DB connection
+        pool is exhausted is not a health check") — this endpoint still
+        returns HTTP 200 either way (it answered successfully; the
+        payload is what signals trouble), consistent with `/health`
+        being unauthenticated infrastructure tooling, not an assertion
+        that everything downstream is fine.
+        """
+        services = get_service_health()
+        overall = (
+            "healthy" if all(v == "healthy" for v in services.values()) else "degraded"
+        )
         return ApiResponse[HealthStatus](
             success=True,
             data=HealthStatus(
-                status="starting",
-                services={"api": "healthy"},
+                status=overall,
+                services=services,
             ),
         )
 

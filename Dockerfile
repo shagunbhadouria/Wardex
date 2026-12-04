@@ -75,8 +75,12 @@ COPY --from=builder-prod /root/.local /root/.local
 # Copy application source code
 COPY . .
 
-# Ensure models directory exists
-RUN mkdir -p /app/models
+# Ensure models directory exists, then train both models into the image.
+# models/* is gitignored, so without this step get_detector()/get_scorer()
+# return None in every container and anomaly detection silently no-ops.
+RUN mkdir -p /app/models \
+    && python scripts/train_isolation_forest.py \
+    && python scripts/train_xgboost.py
 
 EXPOSE 8000
 

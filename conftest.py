@@ -8,6 +8,10 @@ before pytest, same as this file's own docstring assumes. If a future
 contributor adds a test that calls db_session.commit() expecting it to
 survive across two separate test functions, it won't — that's
 intentional isolation, not a bug.
+
+RESOLVED: DB-003 — the autouse _reset_rate_limiter fixture below clears
+the Redis-backed limiter's counters before every test, so full-suite
+runs no longer hit cross-test 429s.
 """
 
 from typing import Generator
@@ -18,6 +22,20 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session, SessionTransaction, sessionmaker
 
 from app.database import engine
+from app.shared.rate_limit import limiter
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter() -> Generator[None, None, None]:
+    """Clears the Redis-backed limiter's counters before every test so
+    rate-limited endpoints never leak 429s across tests (DB-003)."""
+    try:
+        limiter.reset()
+    except Exception:  # noqa: BLE001 — Redis unreachable: pure unit tests
+        # (no HTTP, no limiter) must still run; tests that do hit a
+        # rate-limited route will fail loudly on their own without Redis.
+        pass
+    yield
 
 
 @pytest.fixture()
