@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     # ML & Detection Settings
     ANOMALY_THRESHOLD: float = -0.1
 
+    # Celery retry policy (R-38: retry counts/timeouts are config, never
+    # hardcoded). Delay doubles each attempt: base * 2**retries.
+    CELERY_MAX_RETRIES: int = 3
+    CELERY_RETRY_BASE_DELAY_SECONDS: int = 5
+    CELERY_TASK_TIME_LIMIT_SECONDS: int = 300
+
     # Safety Gates (Rule R-100)
     CONFIDENCE_GATE_THRESHOLD: float = 0.82
     MIN_HEALING_SUCCESSES: int = 3

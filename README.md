@@ -1,7 +1,7 @@
 # SentinelAI
 
 > **Autonomous Operational Intelligence & Observability Platform**
-> 
+>
 > *Detect infrastructure anomalies, predict deployment risks before shipping, and run deterministically validated LLM root cause analysis with 3-gate self-healing.*
 
 ---
@@ -88,15 +88,24 @@ make format
 
 ## 📁 Repository Structure
 
-> **Build status:** Phases 1–4 complete (Repository Foundation, Backend
-> Skeleton, Database Layer, Auth & Security). `anomaly_detection/`,
-> `ml/`, `observability/`, and `websocket/` are **not yet built** — per
-> the Blueprint's phase gate (R-69, R-77), each lands in its own phase
-> (Phases 5–9), not ahead of it. `deployment_risk/`, `incident_analysis/`,
-> `ingestion/`, and `healing/` exist with real models/migrations but
-> mostly stub route logic — see `CHANGELOG.md` for the exact per-phase
-> breakdown, or `Wardex-Blueprint-v2.md` Section 4.2 for the full phase
-> order.
+> **Build status:** Phases 1–6 complete (Repository Foundation, Backend
+> Skeleton, Database Layer, Auth & Security, Ingestion Pipeline, ML
+> Models). `anomaly_detection/` and `ml/` are now real — Isolation
+> Forest (0% false positive rate, 100% injected-anomaly catch rate on
+> held-out synthetic data) and XGBoost (84.25% accuracy on held-out
+> synthetic data) are trained, loaded, and wired into the live
+> pipeline; see `scripts/train_isolation_forest.py` and
+> `scripts/train_xgboost.py` to retrain, and `models/training_runs.jsonl`
+> for the full training-run log (flat-JSON MLflow replacement per
+> Blueprint v2 Section 0). `observability/` and `websocket/` are
+> **not yet built** — per the Blueprint's phase gate (R-69, R-77), each
+> lands in its own phase (Phases 9+), not ahead of it.
+> `deployment_risk/`, `incident_analysis/`, `ingestion/`, and `healing/`
+> now have real, wired route logic for their Phase 5/6 scope (GitHub
+> webhook HMAC verification + risk scoring, async anomaly detection);
+> `incident_analysis/` and `healing/` remain stub route logic pending
+> Phases 7–8 — see `CHANGELOG.md` for the exact per-phase breakdown, or
+> `Wardex-Blueprint-v2.md` Section 4.2 for the full phase order.
 
 ```
 sentinelai/
@@ -104,18 +113,21 @@ sentinelai/
 │   ├── main.py                     # FastAPI application factory, 13 routes, auth + rate limiting wired
 │   ├── config.py                   # Pydantic settings & env validation (fail-fast in production)
 │   ├── database.py                 # SQLAlchemy 2.0 engine & session
-│   ├── celery_app.py               # Celery app instance (no tasks yet — Phase 5)
-│   ├── shared/                     # Constants, errors, logging, middleware, types, rate_limit, redis_client
+│   ├── celery_app.py               # Celery app instance — 2 task modules registered (ingestion, deployment_risk)
+│   ├── shared/                     # Constants, errors, logging, middleware, types, rate_limit, redis_client, health
 │   ├── auth/                       # Google OAuth, RS256 JWT, RBAC, API keys — real, Phase 4
 │   ├── services/                   # Service CRUD — real DB reads/writes, JWT-gated
-│   ├── ingestion/                  # Metric snapshots — real DB reads/writes, JWT (GET) + API key (POST)
-│   ├── deployment_risk/            # Models/migrations real; routes are JWT-gated stubs (XGBoost lands Phase 6)
+│   ├── ingestion/                  # Metric snapshots — real DB reads/writes + async Isolation Forest scoring (Phase 5/6)
+│   ├── anomaly_detection/          # Isolation Forest model class + synthetic training data (Phase 6, real)
+│   ├── deployment_risk/            # GitHub webhook (HMAC + real parsing) + async XGBoost scoring (Phase 6, real)
+│   ├── ml/                         # Flat-JSON training run logger — the MLflow replacement (Phase 6, real)
 │   ├── incident_analysis/          # Models/migrations real; routes are JWT-gated stubs (LangGraph lands Phase 7)
 │   ├── healing/                    # remediations table only — no repository/routes yet (Phase 8)
 │   ├── chaos/                      # Admin-only JWT-gated stub (real chaos scenarios land Phase 11)
 │   └── test_main.py                # Health check tests (co-located per R-17)
 ├── migrations/                     # 8 Alembic migrations: 6 Blueprint tables + users, fully reversible
-├── models/                         # Placeholder dir for trained model artifacts (Phase 6)
+├── scripts/                        # train_isolation_forest.py, train_xgboost.py — offline model training (Phase 6)
+├── models/                         # Trained model artifacts (.joblib, gitignored) + training_runs.jsonl (Phase 6, real)
 ├── prometheus/                     # Prometheus scrape config & alert rules (used from Phase 9)
 ├── grafana/                        # Grafana datasources & dashboards (used from Phase 9)
 ├── docker-compose.yml              # 4 Core services (api, worker, db, redis)

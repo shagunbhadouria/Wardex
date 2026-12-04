@@ -11,12 +11,14 @@ class DeploymentWebhookResponse(BaseModel):
     """Response payload for POST /deployments/webhook."""
 
     deployment_id: UUID
-    risk_score: float
+    risk_score: Optional[float] = None  # None: scoring is async (OBS-003)
     risk_explanation: Optional[dict[str, Any]] = None
 
 
 class DeploymentResponse(BaseModel):
     """A single deployment record."""
+
+    model_config = {"from_attributes": True}
 
     id: UUID
     service_id: UUID

@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.ingestion.models import MetricSnapshot
 from app.ingestion.repository import MetricSnapshotRepository
+from app.ingestion.tasks import run_anomaly_detection
 from app.services.service import ServiceService
+from app.shared.celery_retry import dispatch_task
 from app.shared.logging import logger
 
 
@@ -50,9 +52,21 @@ class MetricSnapshotService:
             snapshot_id=snapshot.id,
             cpu_percent=cpu_percent,
         )
-        # TECH DEBT: (tracked already as Phase 5/6 scope, not new) —
-        # anomaly_detected is always False here. Isolation Forest
-        # scoring (Phase 6) and the Celery dispatch (Phase 5) that would
-        # trigger it don't exist yet. This return value is honest about
-        # that, not a silent placeholder — matches R-07.
+        # Phase 5: dispatch async scoring off the request path (Blueprint
+        # v2 2.1 "FastAPI route validates and acknowledges (<50ms) ...
+        # event enqueued to Celery"). The snapshot itself is already
+        # committed above, so the task re-reads it by ID rather than
+        # receiving the ORM object (Celery messages are JSON, not live
+        # sessions). anomaly_detected on the HTTP response below stays
+        # False regardless — scoring happens after the response is
+        # already sent, per the async architecture, not before it.
+        #
+        # Scoring uses the trained Isolation Forest (Phase 6); if no model
+        # artifact is present the task logs it and stores no score.
+        dispatch_task(
+            run_anomaly_detection,
+            snapshot.id,
+            event="anomaly_detection.dispatch_failed",
+            snapshot_id=snapshot.id,
+        )
         return snapshot

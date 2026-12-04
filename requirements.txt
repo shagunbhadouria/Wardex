@@ -6,6 +6,10 @@ pydantic-settings==2.3.4
 
 # Task Queue & Broker
 celery==5.4.0
+# kombu pinned: celery 5.4.0 allows kombu<6, and kombu>=5.5 requires
+# redis-py>=6.1 which conflicts with the redis==5.0.7 pin below (worker
+# crashes at startup with VersionMismatch). Re-evaluate both together.
+kombu==5.4.2
 redis==5.0.7
 
 # Database (SQLAlchemy 2.0)
@@ -16,6 +20,7 @@ asyncpg==0.29.0
 
 # Core ML Models (Isolation Forest & XGBoost)
 scikit-learn==1.5.1
+joblib==1.4.2
 xgboost==2.1.0
 numpy<2.0.0
 pandas==2.2.2

@@ -73,9 +73,20 @@ async def ingest_service_metrics(
     db: Session = Depends(get_db),
     _api_key: str = Depends(require_api_key),
 ) -> ApiResponse[MetricIngestionResponse]:
-    """Persists the snapshot for real (Phase 3). Isolation Forest scoring
-    and Celery dispatch are Phase 5/6 — anomaly_detected stays False
-    honestly until those exist (R-07), not a silent placeholder."""
+    """Persists the snapshot for real (Phase 3), dispatches real
+    Isolation Forest scoring asynchronously (Phase 5 pipeline + Phase 6
+    model — see app.ingestion.tasks). anomaly_detected stays False in
+    THIS response regardless of the eventual real result: scoring runs
+    on a Celery worker after this response is already sent (that's the
+    point of async dispatch — the request path doesn't block on it), so
+    there is genuinely no result yet at response time. This is not the
+    same honest-False as before Phase 6 existed (there, no model
+    existed at all); it's now an honest reflection of response timing,
+    not of missing functionality. A caller wanting the real result
+    reads it back via GET /services/:id/metrics after scoring
+    completes, or (once built — not yet, a later phase) via the
+    `anomaly_detected` WebSocket event.
+    """
     snapshot = MetricSnapshotService(db).ingest(
         service_id=service_id,
         cpu_percent=payload.cpu_percent,

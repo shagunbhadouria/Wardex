@@ -1,5 +1,6 @@
 """Repository for the `metric_snapshots` table (Blueprint v2 3.2)."""
 
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -12,6 +13,44 @@ class MetricSnapshotRepository:
 
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def get_by_id(self, snapshot_id: int) -> Optional[MetricSnapshot]:
+        """Fetches a single snapshot by its BIGSERIAL id.
+
+        Added in Phase 5 — the Celery scoring task (app.ingestion.tasks)
+        re-reads the row by ID rather than receiving the ORM object
+        directly, since a live SQLAlchemy session can't cross a Celery
+        message boundary (task_serializer="json").
+        """
+        return (
+            self.db.query(MetricSnapshot)
+            .filter(MetricSnapshot.id == snapshot_id)
+            .first()
+        )
+
+    def update_anomaly_result(
+        self,
+        snapshot_id: int,
+        *,
+        anomaly_score: Optional[float],
+        is_anomalous: bool,
+    ) -> Optional[MetricSnapshot]:
+        """Persists the scoring result computed by the Phase 5 Celery task.
+
+        Returns None (no-op) if the row no longer exists rather than
+        raising — the task itself already checks existence via
+        get_by_id before calling this, so a None here would only occur
+        under a genuine race (row deleted between the two calls), which
+        is not worth failing the task over.
+        """
+        snapshot = self.get_by_id(snapshot_id)
+        if snapshot is None:
+            return None
+        snapshot.anomaly_score = anomaly_score  # type: ignore[assignment]  # TYPE-002
+        snapshot.is_anomalous = is_anomalous  # type: ignore[assignment]  # TYPE-002
+        self.db.commit()
+        self.db.refresh(snapshot)
+        return snapshot
 
     def list_for_service(
         self, service_id: UUID, limit: int = 100
