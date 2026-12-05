@@ -84,7 +84,11 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - sentinelai-network
-    command: celery -A app.celery_app.celery worker --loglevel=info -E
+    # Concurrency 2 (Phase 7): incident analysis calls a hosted LLM whose
+    # free tier allows roughly 5 concurrent requests and ~40 requests/min
+    # per key. Two workers keep us well inside that while still allowing
+    # metric scoring and deployment scoring to progress independently.
+    command: celery -A app.celery_app.celery worker --loglevel=info -E -c 2
 
 networks:
   sentinelai-network:

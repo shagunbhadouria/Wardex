@@ -1,4 +1,4 @@
-"""Celery tasks for the ingestion feature (Blueprint v2 Phase 5-6).
+"""Celery tasks for the ingestion feature (Blueprint v2 Phase 5-7).
 
 Phase 5 built the pipeline mechanics (async dispatch, retry/backoff).
 Phase 6 replaces the honest stub scorer with real Isolation Forest
@@ -21,7 +21,14 @@ TECH DEBT: OBS-002 — no dead-letter table for scoring tasks that
 exhaust retries. Currently a terminal failure is a structured log line
 only. Add a `failed_tasks` table + alert (R-88's "alert on DLQ depth")
 if/when this becomes an observed problem, not speculatively now.
+
+Phase 7 adds the incident trigger: when Isolation Forest marks a snapshot
+anomalous, this task emits the `anomaly_detected` WebSocket event and asks
+app.incident_analysis.detection whether that anomaly confirms an incident
+(5.2). Both are non-fatal — see _handle_confirmed_anomaly.
 """
+
+from typing import Optional
 
 from celery import Task
 from sqlalchemy.orm import Session
@@ -41,8 +48,12 @@ from app.anomaly_detection.model import get_detector
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
+from app.incident_analysis.detection import maybe_open_incident
+from app.ingestion.models import MetricSnapshot
 from app.ingestion.repository import MetricSnapshotRepository
+from app.services.repository import ServiceRepository
 from app.shared.celery_retry import retry_or_fail
+from app.shared.events import ANOMALY_DETECTED, publish_event
 from app.shared.logging import logger
 
 
@@ -64,6 +75,36 @@ def _score(
         logger.warn("anomaly_detection.no_model_loaded")
         return None, False
     return detector.score(cpu_percent, memory_percent, error_rate, api_latency_ms)
+
+
+def _handle_confirmed_anomaly(
+    db: Session, snapshot: MetricSnapshot, score: Optional[float]
+) -> None:
+    """Emits `anomaly_detected` and applies the incident confirmation rule.
+
+    Phase 7 (5.2/5.7). Both halves are non-fatal by design: a Redis publish
+    failure or a broker dispatch failure must not fail the scoring task,
+    because the snapshot's score is already persisted and re-running the
+    task would not produce a different verdict.
+    """
+    service = ServiceRepository(db).get_by_id(snapshot.service_id)
+    publish_event(
+        ANOMALY_DETECTED,
+        {
+            "service_id": str(snapshot.service_id),
+            "service_name": service.name if service is not None else None,
+            "anomaly_score": score,
+            "metric_snapshot": {
+                "id": snapshot.id,
+                "cpu_percent": snapshot.cpu_percent,
+                "memory_percent": snapshot.memory_percent,
+                "error_rate": snapshot.error_rate,
+                "api_latency_ms": snapshot.api_latency_ms,
+                "recorded_at": snapshot.recorded_at,
+            },
+        },
+    )
+    maybe_open_incident(db, snapshot)
 
 
 @celery.task(
@@ -108,6 +149,8 @@ def run_anomaly_detection(self: Task, snapshot_id: int) -> dict:
             anomaly_score=anomaly_score,
             is_anomalous=is_anomalous,
         )
+        if is_anomalous:
+            _handle_confirmed_anomaly(db, snapshot, anomaly_score)
         return {
             "snapshot_id": snapshot_id,
             "status": "scored",

@@ -38,7 +38,12 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sentinelai_test
       REDIS_URL: redis://localhost:6379/0
-      GROQ_API_KEY: mock_key_for_testing
+      # Phase 7: provider-neutral LLM settings. mock_key_for_dev is the
+      # documented "not configured" sentinel (app.shared.constants.
+      # LLM_MOCK_API_KEY), so CI never makes a real LLM call — every LLM
+      # behavior path is tested with a fake client (R-102).
+      LLM_API_KEY: mock_key_for_dev
+      LLM_BASE_URL: https://example.invalid/v1
       ENVIRONMENT: test
       # Phase 4: real RS256 test keypair, not a production secret — used
       # only to sign/verify JWTs in CI. Regenerate freely; nothing in

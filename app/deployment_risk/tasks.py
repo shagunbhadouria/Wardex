@@ -32,7 +32,9 @@ from app.database import SessionLocal
 from app.deployment_risk.model import get_scorer
 from app.deployment_risk.models import Deployment
 from app.deployment_risk.repository import DeploymentRepository
+from app.services.repository import ServiceRepository
 from app.shared.celery_retry import retry_or_fail
+from app.shared.events import DEPLOYMENT_SCORED, publish_event
 from app.shared.logging import logger
 
 
@@ -46,6 +48,32 @@ def _feature_row(deployment: Deployment) -> list[float]:
         float(deployment.day_of_week or 0),
         float(deployment.author_incident_rate or 0.0),
     ]
+
+
+def _publish_scored(
+    db: Session,
+    deployment: Deployment,
+    risk_score: float,
+    explanation: dict,
+) -> None:
+    """Emits `deployment_scored` (Blueprint 2.4), closing tech debt OBS-003.
+
+    Until Phase 7 the webhook returned `risk_score: null` and there was no
+    way to retrieve the async result at all. Publishing here (and the
+    dashboard socket forwarding it) is that retrieval path. Failure is
+    non-fatal: the score is persisted and readable through
+    GET /deployments regardless.
+    """
+    service = ServiceRepository(db).get_by_id(deployment.service_id)
+    publish_event(
+        DEPLOYMENT_SCORED,
+        {
+            "deployment_id": str(deployment.id),
+            "service_name": service.name if service is not None else None,
+            "risk_score": risk_score,
+            "top_features": explanation.get("top_features", []),
+        },
+    )
 
 
 @celery.task(
@@ -90,6 +118,7 @@ def score_deployment(self: Task, deployment_id: str) -> dict:
             service_id=str(deployment.service_id),
             risk_score=risk_score,
         )
+        _publish_scored(db, deployment, risk_score, risk_explanation)
         return {
             "deployment_id": deployment_id,
             "status": "scored",

@@ -22,6 +22,10 @@ celery = Celery(
     include=[
         "app.ingestion.tasks",
         "app.deployment_risk.tasks",
+        # Phase 7: LangGraph incident analysis. Without this entry the
+        # worker would receive `run_incident_analysis` messages it has no
+        # registered task for, and every incident would stay `open`.
+        "app.incident_analysis.tasks",
     ],
 )
 

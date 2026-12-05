@@ -60,9 +60,7 @@ class Incident(Base):
         default=uuid.uuid4,
         server_default=func.gen_random_uuid(),
     )
-    service_id = Column(
-        UUID(as_uuid=True), ForeignKey("services.id"), nullable=False
-    )
+    service_id = Column(UUID(as_uuid=True), ForeignKey("services.id"), nullable=False)
     status = Column(String(20), nullable=False, server_default="open")
     severity = Column(String(20), nullable=False)
     anomaly_type = Column(String(50), nullable=True)
@@ -98,9 +96,7 @@ class LlmCallLog(Base):
         server_default=func.gen_random_uuid(),
     )
     stage = Column(String(50), nullable=True, default=None)
-    incident_id = Column(
-        UUID(as_uuid=True), ForeignKey("incidents.id"), nullable=True
-    )
+    incident_id = Column(UUID(as_uuid=True), ForeignKey("incidents.id"), nullable=True)
     model = Column(String(50), nullable=False)
     prompt_tokens = Column(Integer, nullable=False)
     completion_tokens = Column(Integer, nullable=False)

@@ -9,6 +9,7 @@ same "one unit of work" reasoning Phase 5's session logged in
 app.deployment_risk.routes' docstring), so these methods land now.
 """
 
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
@@ -98,6 +99,31 @@ class DeploymentRepository:
         self.db.commit()
         self.db.refresh(deployment)
         return deployment
+
+    def list_between(
+        self, service_id: UUID, start: datetime, end: datetime, limit: int = 20
+    ) -> list[Deployment]:
+        """Deployments on one service deployed inside [start, end].
+
+        Phase 7 evidence builder: the "was this caused by a deploy?"
+        window (settings.EVIDENCE_DEPLOYMENT_LOOKBACK_MINUTES). Newest
+        first — if a service deployed several times, the most recent ones
+        are the plausible cause. Served by the existing
+        deployments.service_id index plus the deployed_at filter; tables
+        this small don't need a composite index yet (the honest reason,
+        same as Blueprint 2.3's "few rows" note for services).
+        """
+        return (
+            self.db.query(Deployment)
+            .filter(
+                Deployment.service_id == service_id,
+                Deployment.deployed_at >= start,
+                Deployment.deployed_at <= end,
+            )
+            .order_by(Deployment.deployed_at.desc())
+            .limit(limit)
+            .all()
+        )
 
     def author_incident_rate(self, author_github: str) -> float:
         """Computes the author_incident_rate feature (Blueprint 2.3

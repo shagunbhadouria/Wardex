@@ -5,13 +5,14 @@ from functools import lru_cache
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Placeholder values that are fine in dev/test (nothing reads them yet —
-# auth, Groq, and the GitHub webhook aren't wired up until later phases)
-# but must never be present in a production start. Keeping them as
-# defaults instead of required fields avoids forcing every contributor
-# to hold real Google OAuth / JWT / Groq credentials just to run Phase 1.
+# Placeholder values that are fine in dev/test but must never be present
+# in a production start. Keeping them as defaults instead of required
+# fields avoids forcing every contributor to hold real Google OAuth /
+# JWT / LLM credentials just to run the app locally. LLM_MOCK_API_KEY
+# lives in app.shared.constants so the health check, the LLM client and
+# this validator all compare against one value (Phase 7).
 _DEV_ONLY_PLACEHOLDERS = {
-    "GROQ_API_KEY": "mock_key_for_dev",
+    "LLM_API_KEY": "mock_key_for_dev",
     "GOOGLE_CLIENT_ID": "",
     "GOOGLE_CLIENT_SECRET": "",
     "JWT_PRIVATE_KEY": "",
@@ -33,11 +34,35 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/sentinelai"
     REDIS_URL: str = "redis://localhost:6379/0"
 
-    # LLM & AI Providers
-    GROQ_API_KEY: str = "mock_key_for_dev"
-    GROQ_MODEL_FAST: str = "llama-3.1-8b-instant"
-    GROQ_MODEL_SMART: str = "llama-3.1-70b-versatile"
+    # LLM & AI Providers (Phase 7). Provider-agnostic by design (R-12):
+    # app.incident_analysis.llm_client speaks the OpenAI-compatible
+    # chat-completions HTTP API, so pointing these at Groq, Ollama's
+    # OpenAI-compatible endpoint, or any other compatible host is an env
+    # change only. Model ids are NEVER trusted to still exist — the smoke
+    # script validates them against GET {LLM_BASE_URL}/models, and the
+    # client treats HTTP 404 (model not found) as a non-retryable failure.
+    LLM_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    LLM_API_KEY: str = "mock_key_for_dev"
+    LLM_MODEL_FAST: str = "meta/llama-3.1-8b-instruct"
+    LLM_MODEL_SMART: str = "meta/llama-3.3-70b-instruct"
+    LLM_TIMEOUT_SECONDS: int = 30
+    LLM_MAX_RETRIES: int = 2
+    # Backoff base for 429/5xx/timeout retries (provider Retry-After is
+    # honored when present, capped in llm_client.MAX_RETRY_AFTER_SECONDS).
+    LLM_RETRY_BASE_DELAY_SECONDS: float = 2.0
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "llama3"
+
+    # Incident analysis (Phase 7). The confirmation rule, evidence
+    # windows and Guard threshold are all config, not hardcoded (R-34,
+    # R-38) — see CHANGELOG.md's Phase 7 Decision Register entries.
+    INCIDENT_CONFIRMATION_COUNT: int = 2
+    INCIDENT_CONFIRMATION_WINDOW_SECONDS: int = 120
+    INCIDENT_ANALYSIS_TIMEOUT_SECONDS: int = 55
+    EVIDENCE_RECENT_SNAPSHOT_LIMIT: int = 10
+    EVIDENCE_BASELINE_WINDOW_MINUTES: int = 60
+    EVIDENCE_DEPLOYMENT_LOOKBACK_MINUTES: int = 60
+    CORRELATION_GUARD_MIN_DEVIATION_PCT: float = 25.0
 
     # Auth & Security
     GOOGLE_CLIENT_ID: str = ""

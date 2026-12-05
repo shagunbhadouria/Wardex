@@ -9,18 +9,27 @@ clients this needs (app.database, app.shared.redis_client) were built
 in Phase 3/4; this module was the piece deferred to Phase 5 once they
 existed.
 
-Groq (LLM provider) connectivity is intentionally NOT checked here —
-Groq integration doesn't exist until Phase 7 (Incident Analysis). The
-locked contract's shape ({ status, services: { db, redis, celery,
-groq } }) is honored by omitting the key entirely rather than faking a
-"healthy" value for a client that isn't built (R-07: no silent stubs).
+LLM connectivity was intentionally absent before Phase 7 (there was no
+LLM client to probe). It is present now as `llm` (provider-neutral, not
+`groq`) and reports "not_configured" rather than a fabricated "healthy"
+when no real key is set (R-07, R-89).
 """
+
+import time
 
 from sqlalchemy import text
 
 from app.celery_app import celery
 from app.database import SessionLocal
+from app.shared.constants import CACHE_TTL_HEALTH
+from app.shared.llm_probe import probe_status
 from app.shared.redis_client import redis_client
+
+#: (monotonic timestamp, status) of the last LLM probe. A process-local
+#: cache rather than Redis on purpose: /health is infrastructure tooling
+#: and must not depend on Redis being up to answer a question about
+#: whether Redis is up.
+_llm_status_cache: dict[str, tuple[float, str]] = {}
 
 
 def check_database() -> str:
@@ -65,11 +74,32 @@ def check_celery() -> str:
         return "unhealthy"
 
 
+def check_llm() -> str:
+    """ "not_configured" | "healthy" | "unhealthy", cached for 60s.
+
+    Phase 7 (5.9). Cached because /health is probed continuously by both
+    the container healthcheck and load balancers; an external HTTPS round
+    trip on every probe would make our own health endpoint slow and would
+    rate-limit us against the provider's free tier.
+    """
+    cached = _llm_status_cache.get("llm")
+    if cached is not None and (time.monotonic() - cached[0]) < CACHE_TTL_HEALTH:
+        return cached[1]
+    status = probe_status()
+    _llm_status_cache["llm"] = (time.monotonic(), status)
+    return status
+
+
 def get_service_health() -> dict[str, str]:
-    """Runs all connectivity checks and returns the {service: status} map."""
+    """Runs all connectivity checks and returns the {service: status} map.
+
+    The fourth Blueprint key was `groq`; it is `llm` here because the
+    client speaks a provider-neutral protocol (author-approved deviation).
+    """
     return {
         "api": "healthy",
         "db": check_database(),
         "redis": check_redis(),
         "celery": check_celery(),
+        "llm": check_llm(),
     }

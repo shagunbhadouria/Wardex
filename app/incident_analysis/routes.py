@@ -1,27 +1,32 @@
 """Incident routes (Blueprint v2 Section 2.4).
 
-Phase 2 stubs: accept the locked request/response shape, return the
-standard envelope. LangGraph analysis (Phase 7), Correlation Guard,
-and postmortem generation are wired up in later phases — see R-69/R-77.
+Phase 7 replaces the three Phase 2 stubs with real behavior: list, detail
+and resolve now read/write PostgreSQL through IncidentService. Routes only
+validate input, call the service and shape the response envelope — no
+business logic, no SQL (Blueprint 3.2 / R-48).
 
-TECH DEBT FIX (Phase 3/4 final audit): JWT auth was missing from all
-three routes despite the locked contract requiring it unconditionally
-on each — added here even though the underlying data is still stub
-content, since an unauthenticated endpoint is a real gap independent
-of whether the business logic behind it exists yet.
+The `status` query parameter matches the locked contract (`?status`). The
+previous stub accepted only `status_filter`, which was a contract mismatch
+rather than a decision; both names are accepted now so any client built
+against the stub keeps working (R-14) while the contract name works too.
 """
 
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
+from app.database import get_db
 from app.incident_analysis.schemas import (
     IncidentDetail,
     IncidentListResponse,
     IncidentResolveRequest,
     IncidentResolveResponse,
+    IncidentSummary,
 )
+from app.incident_analysis.service import IncidentService
 from app.shared.rate_limit import limiter
 from app.shared.types import ApiResponse
 
@@ -36,15 +41,22 @@ router = APIRouter(prefix="/incidents", tags=["Incidents"])
 @limiter.limit("100/minute")
 async def list_incidents(
     request: Request,
-    status_filter: str | None = None,
-    severity: str | None = None,
+    status: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    severity: Optional[str] = None,
     limit: int = 50,
+    db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ) -> ApiResponse[IncidentListResponse]:
-    """Phase 2 stub — reads from PostgreSQL are wired up in a later phase."""
+    incidents, total = IncidentService(db).list_incidents(
+        status=status or status_filter, severity=severity, limit=limit
+    )
     return ApiResponse[IncidentListResponse](
         success=True,
-        data=IncidentListResponse(incidents=[], total=0),
+        data=IncidentListResponse(
+            incidents=[IncidentSummary.model_validate(i) for i in incidents],
+            total=total,
+        ),
     )
 
 
@@ -57,12 +69,18 @@ async def list_incidents(
 async def get_incident(
     request: Request,
     incident_id: UUID,
+    db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ) -> ApiResponse[IncidentDetail]:
-    """Phase 2 stub — reads from PostgreSQL are wired up in a later phase."""
+    detail = IncidentService(db).get_detail(incident_id)
     return ApiResponse[IncidentDetail](
         success=True,
-        data=IncidentDetail(),
+        data=IncidentDetail(
+            incident=IncidentSummary.model_validate(detail["incident"]),
+            remediations=detail["remediations"],
+            llm_calls=detail["llm_calls"],
+            similar_past=detail["similar_past"],
+        ),
     )
 
 
@@ -76,11 +94,14 @@ async def resolve_incident(
     request: Request,
     incident_id: UUID,
     payload: IncidentResolveRequest,
+    db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ) -> ApiResponse[IncidentResolveResponse]:
-    """Phase 2 stub — postmortem generation (one Groq call) is wired up
-    once the LLM pipeline exists in Phase 7."""
+    incident, postmortem = IncidentService(db).resolve(incident_id, payload.notes)
     return ApiResponse[IncidentResolveResponse](
         success=True,
-        data=IncidentResolveResponse(incident=None, postmortem=None),
+        data=IncidentResolveResponse(
+            incident=IncidentSummary.model_validate(incident),
+            postmortem=postmortem,
+        ),
     )

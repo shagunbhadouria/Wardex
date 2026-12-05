@@ -51,9 +51,7 @@ def test_get_incident_rejects_missing_auth() -> None:
 
 def test_get_incident_returns_stub_detail() -> None:
     incident_id = uuid4()
-    response = client.get(
-        f"/api/v1/incidents/{incident_id}", headers=_auth_headers()
-    )
+    response = client.get(f"/api/v1/incidents/{incident_id}", headers=_auth_headers())
     assert response.status_code == 200
     body = response.json()
     assert body["success"] is True
@@ -64,9 +62,7 @@ def test_get_incident_returns_stub_detail() -> None:
 
 
 def test_get_incident_rejects_invalid_uuid() -> None:
-    response = client.get(
-        "/api/v1/incidents/not-a-uuid", headers=_auth_headers()
-    )
+    response = client.get("/api/v1/incidents/not-a-uuid", headers=_auth_headers())
     assert response.status_code == 422
 
 

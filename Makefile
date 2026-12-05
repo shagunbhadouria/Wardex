@@ -1,4 +1,4 @@
-.PHONY: help dev monitoring build down test lint format seed clean
+.PHONY: help dev monitoring build down test lint format seed clean smoke-incident
 
 help:
 	@echo "SentinelAI Developer Commands:"
@@ -14,6 +14,13 @@ help:
 	@echo ""
 	@echo "  make train-models Train Isolation Forest + XGBoost on synthetic data"
 	@echo "  make train-models-docker Same, inside the api container (docker compose)"
+	@echo "  make smoke-incident End-to-end incident analysis against a REAL LLM key"
+
+# Phase 7: verifies a real LLM provider (model ids, JSON, Guard rejections)
+# against a running API + worker. Requires a real LLM_API_KEY and
+# `make dev` running in another terminal.
+smoke-incident:
+	python scripts/smoke_incident_analysis.py
 
 train-models:
 	python scripts/train_isolation_forest.py
