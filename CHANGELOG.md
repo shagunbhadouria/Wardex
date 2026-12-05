@@ -8,6 +8,49 @@ current phase status, open blockers, and any Blueprint deviations.
 
 ---
 
+## Status & Roadmap
+
+**Phases 1–6 complete and merged to `main`. Phase 7 is next. 6 of 12
+phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
+
+| Phase | Focus | Blueprint week | Status |
+|---|---|---|---|
+| 0 | Planning freeze | 1 | Done |
+| 1 | Repository foundation | 2 | Done |
+| 2 | Backend skeleton | 2 | Done |
+| 3 | Database layer | 3 | Done |
+| 4 | Auth & security | 3 | Done |
+| 5 | Ingestion pipeline | 4 | Done |
+| 6 | ML models (Isolation Forest + XGBoost) | 4 | Done |
+| 7 | Incident analysis (LangGraph: Coordinator, Analysis, Correlation Guard) | 5 | **Next** |
+| 8 | Self-healing (three-gate system) | 6 | Not started |
+| 9 | Observability (Prometheus + one Grafana dashboard) | 6 | Not started |
+| 10 | Security hardening | 7 | Not started |
+| 11 | Performance + chaos (2 scenarios) | 7 | Not started |
+| 12 | Docs + demo prep | 7 | Not started |
+
+### Technical debt register
+
+| ID | Description | Status |
+|---|---|---|
+| DB-003 | Rate limiter not reset between tests | **Resolved** (autouse fixture in `conftest.py`) |
+| OBS-001 | `/health` was hardcoded | **Resolved** (Phase 5) |
+| OBS-002 | No dead-letter table for tasks that exhaust retries (terminal failure is a structured log only) | Open |
+| OBS-003 | Webhook returns `risk_score: null`; no retrieval path (`GET /deployments/:id` or `deployment_scored` WebSocket event) | Open, planned with Phase 7 real-time work |
+| IDEM-001 | Redelivered GitHub webhook creates a duplicate deployment row | Open |
+| ML-001 | `lines_changed` is estimated (`files_changed * 35`); push payloads carry no diff stats | Open |
+| ML-002 | `pr_review_count` stored as 0; `author_incident_rate` is 0.0 for new authors | Open |
+| AUTH-001 | Google OAuth exchange never run against real Google endpoints | Open |
+| AUTH-002 | Single shared `METRICS_API_KEY`, not per-service keys | Open |
+| TYPE-001/002 | SQLAlchemy `Column[T]` typing false positives (mypy override list in `pyproject.toml`) | Open |
+
+Not yet verified on a developer machine (could not be run in the build
+environment): `docker compose up` with real containers, and a run of the
+full stack against a real Docker daemon. CI Stage 2 does build the
+production image on GitHub.
+
+---
+
 ## Phase 5/6 review fixes
 
 - `joblib==1.4.2` pinned in `requirements.txt` (imported directly by both
@@ -18,7 +61,7 @@ current phase status, open blockers, and any Blueprint deviations.
 - New tests for `anomaly_detection/model.py`, `deployment_risk/model.py`,
   both synthetic generators, and `ml/run_logger.py`. The spike-catch,
   <8% false-positive and >78% accuracy checks now run in pytest, not only
-  in the training scripts. Suite: 213 tests, 98% coverage.
+  in the training scripts. Suite: 235 tests, 99% coverage.
 - DB-003 resolved: autouse fixture resets the Redis rate limiter before
   every test.
 - `kombu==5.4.2` pinned. It was unpinned, so a fresh install resolved
@@ -44,6 +87,10 @@ current phase status, open blockers, and any Blueprint deviations.
   limit moved to config (`CELERY_TASK_TIME_LIMIT_SECONDS`).
 - Measured live (3.11, real worker): API p95 ~18-20ms, anomaly scored in
   ~240ms, webhook-to-risk-score persisted in ~23ms. New debt: IDEM-001.
+- Verified against CI and pre-commit exactly: mypy (new test module added
+  to the existing arg-type override list, `int()` cast in `celery_retry`),
+  black, trailing whitespace, and a `detect-secrets` baseline entry for the
+  placeholder Slack URL in `.env.example`.
 - Note: model quality figures are on self-generated synthetic data and are
   not evidence of real-world performance.
 
@@ -171,7 +218,8 @@ against a running server/worker, not found by inspection alone):
    INTERNAL_SERVER_ERROR`. A valid signature only proves the sender
    knew the shared secret, not that the body they signed was
    well-formed. Fixed: wrapped in try/except raising a clean
-   `VALIDATION_ERROR`, confirmed live.
+   `VALIDATION_ERROR`, confirmed live (later moved into
+   `payload_parser.load_json_object`).
 7. Related to #6: even valid JSON that isn't a dict (a bare `null`,
    `[]`, a string, or a number — all legitimate JSON documents) parsed
    successfully, then crashed `parse_push_payload`'s
@@ -191,7 +239,7 @@ Blueprint v2 Section 1.5's KPI — "< 800ms webhook to score displayed"
 easily (measured live: ~54ms webhook ack + real XGBoost score visible
 ~49ms later via polling, ~150ms total), but "displayed" implies a
 defined retrieval mechanism, and none exists yet: the webhook response
-always returns `risk_score: 0.0`, there's no `GET /deployments/:id` in
+returned a placeholder `risk_score: 0.0` at this point (now `null`, see review fixes), there's no `GET /deployments/:id` in
 the locked contract, and the only way to see a real score right now is
 polling the list endpoint client-side — not a documented path.
 Deliberately deferred to Phase 7, not fixed here: the real answer is
@@ -209,7 +257,7 @@ was correctly flagged by the real Isolation Forest
 new-author deployment was correctly scored high-risk by the real
 XGBoost model (`risk_score=86.84`) and read back correctly via
 `GET /deployments`. HMAC rejection of an invalid signature was also
-confirmed live, not just in unit tests. 183/183 tests pass full-suite
+confirmed live, not just in unit tests. 183/183 tests passed full-suite at this point (235 after the review fixes)
 (two consecutive clean runs, confirmed again on a fresh clone from
 GitHub), mypy clean on all files, flake8/black/isort clean on every
 file this phase touched.
@@ -284,9 +332,9 @@ can intermittently hit real 429s on rate-limited endpoints
 (`/chaos/inject` at 5/min, `/services` at 20/min) depending on test
 order and how much budget earlier tests consumed. Reproduced on
 unmodified `main` before any Phase 5 changes — not introduced by this
-phase. Deferred to Phase 6 by explicit decision; carried further to
-Phase 7+ since Phase 6 landed a full ML-models scope instead of
-touching this — still open.
+phase. Deferred to Phase 6 by explicit decision; carried further since
+Phase 6 landed a full ML-models scope instead — **RESOLVED in the
+Phase 5/6 review fixes** (autouse limiter-reset fixture).
 
 **NEXT SESSION FIRST TASK:** Phase 6 — ML Models.
 
