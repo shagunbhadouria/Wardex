@@ -36,6 +36,7 @@ from app.services.repository import ServiceRepository
 from app.shared.celery_retry import retry_or_fail
 from app.shared.events import DEPLOYMENT_SCORED, publish_event
 from app.shared.logging import logger
+from app.shared.metrics import record_deployment_scored
 
 
 def _feature_row(deployment: Deployment) -> list[float]:
@@ -120,6 +121,10 @@ def score_deployment(self: Task, deployment_id: str) -> dict:
             service_id=str(deployment.service_id),
             risk_score=risk_score,
         )
+        try:
+            record_deployment_scored(float(risk_score))
+        except Exception:  # noqa: BLE001 - metrics never block scoring
+            pass
         _publish_scored(db, deployment, risk_score, risk_explanation)
         return {
             "deployment_id": deployment_id,

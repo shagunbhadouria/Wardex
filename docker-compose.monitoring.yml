@@ -29,6 +29,7 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/dashboards:ro
     networks:
       - sentinelai-network
     depends_on:
