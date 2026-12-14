@@ -31,7 +31,7 @@ make dev          # starts api, worker, postgres, redis
 make smoke-incident  # runs a real LLM key against the API (Phase 7)
 make test         # runs the full pytest suite (269+ tests)
 make monitoring   # starts Prometheus + Grafana (Phase 9)
-open http://localhost:3001  # view dashboard
+open http://localhost:3002  # view dashboard
 open http://localhost:8000/docs  # view API contract
 ```
 

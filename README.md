@@ -70,7 +70,7 @@ Core services will be available:
 ### 5. Optional: Start Monitoring Stack
 ```bash
 make monitoring
-# Starts: Prometheus (localhost:9090) and Grafana (localhost:3001)
+# Starts: Prometheus (localhost:9090) and Grafana (localhost:3002)
 ```
 
 ### 6. Health Check

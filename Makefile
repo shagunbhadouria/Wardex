@@ -20,11 +20,11 @@ help:
 # against a running API + worker. Requires a real LLM_API_KEY and
 # `make dev` running in another terminal.
 smoke-incident:
-	python scripts/smoke_incident_analysis.py
+	docker compose run --rm --entrypoint "" sentinelai-api python scripts/smoke_incident_analysis.py
 
 train-models:
-	python scripts/train_isolation_forest.py
-	python scripts/train_xgboost.py
+	python3 scripts/train_isolation_forest.py
+	python3 scripts/train_xgboost.py
 
 # docker-compose bind-mounts the repo over /app, which hides the models
 # trained into the image. Training through the container writes into the
@@ -50,8 +50,7 @@ down:
 	docker compose down
 	docker compose -f docker-compose.monitoring.yml down
 
-test:
-	pytest --cov=app --cov-report=term-missing
+test: test-docker
 
 test-docker:
 	docker build --target test -t wardex-test .
@@ -60,17 +59,14 @@ test-docker:
 lint-docker:
 	docker run --rm --network sentinelai-network -v "$(PWD)":/app wardex-test sh -c "flake8 app && isort --check-only app && mypy app"
 
-lint:
-	flake8 app
-	isort --check-only app
-	mypy app
+lint: lint-docker
 
 format:
-	black app
-	isort app
+	docker compose run --rm --entrypoint "" sentinelai-api black app
+	docker compose run --rm --entrypoint "" sentinelai-api isort app
 
 seed:
-	python -m app.shared.seed
+	docker compose run --rm --entrypoint "" sentinelai-api python -m app.shared.seed
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +
