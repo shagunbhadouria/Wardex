@@ -158,6 +158,24 @@ Raw output, token and key values removed:
 fallback, zero rejected claims on this run (the Guard accepted claims that
 cleared the 25% deviation threshold against a real baseline).
 
+Second run after the LLM-001/LLM-002 fixes (same command):
+
+    service created: smoke-cccb13cc
+    posted 20 metric snapshots (15 baseline + 5 anomalous)
+    incident reached a terminal status in 27.2s
+      status: diagnosed, severity: critical, anomaly_type: mixed
+      confidence_score: 0.98, remediation_action: container_restart
+      root_cause: "A sudden resource and service degradation spike affected
+        smoke-cccb13cc: CPU rose to 93-95%, memory to 88-90%, error rate to
+        6.5-7.2%, and API latency to 1400-1650 ms in the final two
+        snapshots. No deployment or similar past incident is present in the
+        evidence, so the underlying trigger is undetermined."
+      rejected_claims: 0
+      LLM calls: 2, both ok (13903ms coordinator, 4475ms analyzing)
+
+The root cause quotes the real values from the evidence bundle, which is
+the behaviour the Guard exists to enforce. Two consecutive runs pass.
+
 ### Three script bugs found by the real run (fixed on this branch)
 
 1. `create_service` read `data["service"]["id"]`; `POST /services` returns
