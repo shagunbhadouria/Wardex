@@ -67,6 +67,14 @@ Core services will be available:
 - **PostgreSQL**: `localhost:5432`
 - **Redis**: `localhost:6379`
 
+> **Security note (self-healing, R-65):** the Celery worker mounts
+> `/var/run/docker.sock`. That socket gives root-equivalent access to this
+> Docker host, so run the worker only on a machine you control. Wardex
+> restarts a container only when it carries both labels
+> `wardex.restartable=true` and `wardex.service=<service name>`, and never
+> builds a container name from a submitted service name. The database and
+> Redis containers carry no such label, so they can never be a target.
+
 ### 5. Optional: Start Monitoring Stack
 ```bash
 make monitoring

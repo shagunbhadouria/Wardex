@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.healing.models import Remediation
 from app.healing.service import evaluate_and_execute
-from app.incident_analysis.models import Incident
+from app.incident_analysis.models import Incident, LlmCallLog
 from app.services.repository import ServiceRepository
 
 
@@ -40,6 +40,16 @@ def test_healing_failure_does_not_discard_the_stored_diagnosis(
     """P8-4: healing gets its own transaction after the diagnosis commit."""
     incident = _make_incident(db_session, name="svc-p8-4")
     incident.root_cause = "stored diagnosis"  # type: ignore[assignment]
+    log = LlmCallLog(
+        incident_id=incident.id,
+        stage="analysis",
+        model="test-model",
+        prompt_tokens=10,
+        completion_tokens=5,
+        latency_ms=100,
+        success=True,
+    )
+    db_session.add(log)
     db_session.commit()
     with patch(
         "app.healing.service.evaluate_gates", side_effect=RuntimeError("boom")
@@ -50,6 +60,11 @@ def test_healing_failure_does_not_discard_the_stored_diagnosis(
     )
     assert stored.root_cause == "stored diagnosis"
     assert stored.confidence_score == 0.9
+    # The rest of the diagnosis's stored rows must survive too.
+    stored_log = (
+        db_session.query(LlmCallLog).filter(LlmCallLog.id == log.id).one()
+    )
+    assert stored_log.success is True
 
 
 def test_no_action_returns_none(db_session: Session) -> None:
