@@ -53,6 +53,13 @@ down:
 test:
 	pytest --cov=app --cov-report=term-missing
 
+test-docker:
+	docker build --target test -t wardex-test .
+	docker run --rm --network sentinelai-network -v "$(PWD)":/app -e DATABASE_URL=postgresql://postgres:postgres@postgres:5432/sentinelai -e REDIS_URL=redis://redis:6379/0 wardex-test pytest app/ --no-cov
+
+lint-docker:
+	docker run --rm --network sentinelai-network -v "$(PWD)":/app wardex-test sh -c "flake8 app && isort --check-only app && mypy app"
+
 lint:
 	flake8 app
 	isort --check-only app

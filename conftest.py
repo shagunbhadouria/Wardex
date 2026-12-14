@@ -9,6 +9,9 @@ contributor adds a test that calls db_session.commit() expecting it to
 survive across two separate test functions, it won't — that's
 intentional isolation, not a bug.
 
+TECH DEBT: DB-006 — SQLAlchemy emits SAWarning "transaction already
+    deassociated from connection" during rollback in db_session fixture;
+    harmless, tracked here (FIX-PLAN F7).
 RESOLVED: DB-003 — the autouse _reset_rate_limiter fixture below clears
 the Redis-backed limiter's counters before every test, so full-suite
 runs no longer hit cross-test 429s.
