@@ -100,9 +100,12 @@ class IncidentService:
     def _similar_past(self, incident: Incident) -> list[Incident]:
         """Fingerprint filter — plain SQL, no embeddings (Blueprint 1.2)."""
         fingerprint: dict[str, Any] = dict(incident.fingerprint or {})
+        anomaly_type: Any = (
+            fingerprint.get("anomaly_type") or incident.anomaly_type
+        )
         return self.repo.list_similar_past(
             service_id=incident.service_id,  # type: ignore[arg-type]  # TYPE-002
-            anomaly_type=fingerprint.get("anomaly_type") or incident.anomaly_type,  # type: ignore[arg-type]
+            anomaly_type=anomaly_type,
             time_bucket=fingerprint.get("time_bucket"),
             exclude_id=incident.id,  # type: ignore[arg-type]
         )

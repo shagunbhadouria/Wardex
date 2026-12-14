@@ -42,7 +42,9 @@ class IncidentRepository:
         limit: int = 100,
     ) -> list[Incident]:
         query = self._filtered(status, severity)
-        return query.order_by(Incident.detected_at.desc()).limit(limit).all()  # type: ignore[no-any-return]
+        return (  # type: ignore[no-any-return]
+            query.order_by(Incident.detected_at.desc()).limit(limit).all()
+        )
 
     def count_all(
         self, status: Optional[str] = None, severity: Optional[str] = None
@@ -196,4 +198,6 @@ class IncidentRepository:
             query = query.filter(
                 Incident.fingerprint["time_bucket"].astext == time_bucket
             )
-        return query.order_by(Incident.detected_at.desc()).limit(limit).all()  # type: ignore[no-any-return]
+        return (  # type: ignore[no-any-return]
+            query.order_by(Incident.detected_at.desc()).limit(limit).all()
+        )

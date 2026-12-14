@@ -42,7 +42,9 @@ def _confirmation_window_start(now: datetime) -> datetime:
     return now - timedelta(seconds=settings.INCIDENT_CONFIRMATION_WINDOW_SECONDS)
 
 
-def _check_existing_incident(repository: IncidentRepository, service_id: Any) -> Optional[Any]:
+def _check_existing_incident(
+    repository: IncidentRepository, service_id: Any
+) -> Optional[Any]:
     """Return existing incident if one is active for this service, else None."""
     existing = repository.get_active_for_service(service_id)
     if existing is not None:
