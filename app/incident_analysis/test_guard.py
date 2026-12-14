@@ -10,10 +10,23 @@ def _supported_claim() -> Claim:
     return Claim(
         claim_type=ClaimType.METRIC_SPIKE,
         statement="CPU rose 150% versus baseline",
-        evidence_ids=["metric: 1", "baseline: cpu_percent"],
+        evidence_ids=["metric:1", "baseline:cpu_percent"],
         metric="cpu_percent",
         direction="increase",
     )
+
+
+def test_prompt_sample_evidence_id_resolves_against_real_bundle() -> None:
+    """P7-1 regression: the id the prompt tells the model to cite must exist.
+
+    The prompt's sample answer cites `metric:1`. Before this fix the bundle
+    built ids as `metric: 1`, so a model that copied the sample had every
+    claim rejected as unknown evidence, confidence became 0.0 and the Gate 1
+    healing check could never pass.
+    """
+    bundle = make_bundle()
+    assert "metric:1" in bundle.evidence_ids()
+    assert check_claim(bundle, _supported_claim(), 25.0) is None
 
 
 def test_guard_accepts_evidence_backed_claim() -> None:
@@ -60,7 +73,7 @@ def test_guard_rejects_claim_citing_nonexistent_evidence() -> None:
     claim = Claim(
         claim_type=ClaimType.METRIC_SPIKE,
         statement="CPU rose",
-        evidence_ids=["metric: 999"],
+        evidence_ids=["metric:999"],
         metric="cpu_percent",
         direction="increase",
     )
@@ -113,7 +126,7 @@ def test_guard_check_claim_unknown_metric_returns_none_deviation() -> None:
     claim = Claim(
         claim_type=ClaimType.METRIC_SPIKE,
         statement="x",
-        evidence_ids=["metric: 1"],
+        evidence_ids=["metric:1"],
         metric="cpu_percent",
         direction="increase",
     )
@@ -129,7 +142,7 @@ def test_guard_ten_scripted_outputs_rejects_at_least_one() -> None:
     hallucinated = Claim(
         claim_type=ClaimType.RECENT_DEPLOYMENT,
         statement="bad deploy",
-        evidence_ids=["deployment: 99999999"],
+        evidence_ids=["deployment:99999999"],
         deployment_id="99999999",
     )
     outputs = []

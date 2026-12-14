@@ -97,6 +97,28 @@ no image build and no deploy were triggered by this branch.
 Earlier commits on the same branch: 4 failed, then 2 successes after
 the secrets-baseline and `.env` fixes.
 
+## P7-1 — evidence id mismatch (2026-12-15, branch `feature/phase-7-fix-2`)
+
+Found while reading the code for the Phase 8 review item P8-7. Real
+citable ids were built as `metric: 1` (space after the colon), but the
+analysis prompt's sample answer tells the model to cite `metric:1`, and
+the graph/guard test fixtures already used `metric:1`. Any model that
+copied the sample had every claim rejected as `UNKNOWN_EVIDENCE_ID`, so
+confidence fell to 0.0 and Gate 1 could never pass.
+
+Fix: ids are now `kind:value` with no space, for metrics, deployments,
+past incidents and the `baseline:<metric>` pseudo-ids.
+
+Container check, same command as above:
+
+    flake8 app            exit 0
+    isort --check-only app exit 0
+    mypy app              Success: no issues found in 133 source files
+    pytest app/           273 passed, 11 warnings in 56.19s
+
+New tests: `test_prompt_sample_evidence_id_resolves_against_real_bundle`
+and `test_evidence_ids_use_kind_colon_value`.
+
 ## LLM-001 / LLM-002 fixes (2026-12-15)
 
 Same container command, full suite plus lint:
