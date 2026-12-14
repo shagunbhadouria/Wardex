@@ -59,6 +59,20 @@ class NotFoundError(SentinelError):
         super().__init__(message=message, code="NOT_FOUND", status_code=404)
 
 
+class ConflictError(SentinelError):
+    """Raised when a request conflicts with the current resource state.
+
+    Phase 7: POST /incidents/:id/resolve on an already-resolved incident
+    returns ALREADY_RESOLVED (409) per Blueprint v2 Section 2.4's error
+    column for that endpoint.
+    """
+
+    def __init__(
+        self, message: str = "Resource conflict", code: str = "CONFLICT"
+    ) -> None:
+        super().__init__(message=message, code=code, status_code=409)
+
+
 class RateLimitExceededError(SentinelError):
     """Raised when request rate exceeds allowed quota."""
 

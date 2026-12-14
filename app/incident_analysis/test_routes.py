@@ -5,12 +5,18 @@ requires it unconditionally on all three routes, added here even
 though the underlying data is still stub content.
 """
 
+from typing import Generator
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.auth import jwt_service
+from app.database import get_db
+from app.incident_analysis.models import Incident
 from app.main import app
+from app.services.repository import ServiceRepository
 
 client = TestClient(app)
 
@@ -20,19 +26,47 @@ def _auth_headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+@pytest.fixture()
+def db_client(db_session: Session) -> Generator[TestClient, None, None]:
+    def _override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_get_db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def _make_incident(db_session: Session) -> Incident:
+    svc = ServiceRepository(db_session).create(
+        name=f"incident-route-test-{uuid4()}", environment="production"
+    )
+    incident = Incident(service_id=svc.id, severity="high", anomaly_type="cpu_spike")
+    db_session.add(incident)
+    db_session.flush()
+    return incident
+
+
 def test_list_incidents_rejects_missing_auth() -> None:
     response = client.get("/api/v1/incidents")
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
-def test_list_incidents_returns_empty_list_stub() -> None:
+def test_list_incidents_returns_list_envelope() -> None:
+    """Checks the envelope, not emptiness.
+
+    The old version asserted the whole incidents table was empty, so it
+    passed only on a fresh database and failed on any machine where a real
+    run had stored an incident (the canonical container command points at
+    the dev database, not a test one). That is a test-isolation bug, not a
+    route bug: the endpoint did the right thing both times.
+    """
     response = client.get("/api/v1/incidents", headers=_auth_headers())
     assert response.status_code == 200
     body = response.json()
     assert body["success"] is True
-    assert body["data"]["incidents"] == []
-    assert body["data"]["total"] == 0
+    assert isinstance(body["data"]["incidents"], list)
+    assert body["data"]["total"] == len(body["data"]["incidents"])
 
 
 def test_list_incidents_accepts_optional_filters() -> None:
@@ -49,24 +83,27 @@ def test_get_incident_rejects_missing_auth() -> None:
     assert response.status_code == 401
 
 
-def test_get_incident_returns_stub_detail() -> None:
-    incident_id = uuid4()
-    response = client.get(
-        f"/api/v1/incidents/{incident_id}", headers=_auth_headers()
+def test_get_incident_returns_detail_for_real_incident(
+    db_client: TestClient, db_session: Session
+) -> None:
+    incident = _make_incident(db_session)
+    response = db_client.get(
+        f"/api/v1/incidents/{incident.id}", headers=_auth_headers()
     )
     assert response.status_code == 200
     body = response.json()
     assert body["success"] is True
-    assert body["data"]["incident"] is None
-    assert body["data"]["remediations"] == []
-    assert body["data"]["llm_calls"] == []
-    assert body["data"]["similar_past"] == []
+    assert body["data"]["incident"]["id"] == str(incident.id)
+
+
+def test_get_incident_returns_404_for_unknown_id(db_client: TestClient) -> None:
+    response = db_client.get(f"/api/v1/incidents/{uuid4()}", headers=_auth_headers())
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_get_incident_rejects_invalid_uuid() -> None:
-    response = client.get(
-        "/api/v1/incidents/not-a-uuid", headers=_auth_headers()
-    )
+    response = client.get("/api/v1/incidents/not-a-uuid", headers=_auth_headers())
     assert response.status_code == 422
 
 
@@ -75,25 +112,47 @@ def test_resolve_incident_rejects_missing_auth() -> None:
     assert response.status_code == 401
 
 
-def test_resolve_incident_returns_stub_response() -> None:
-    incident_id = uuid4()
-    response = client.post(
-        f"/api/v1/incidents/{incident_id}/resolve",
+def test_resolve_incident_returns_response_for_real_incident(
+    db_client: TestClient, db_session: Session
+) -> None:
+    incident = _make_incident(db_session)
+    response = db_client.post(
+        f"/api/v1/incidents/{incident.id}/resolve",
         json={"notes": "fixed via restart"},
         headers=_auth_headers(),
     )
     assert response.status_code == 200
     body = response.json()
     assert body["success"] is True
-    assert body["data"]["incident"] is None
-    assert body["data"]["postmortem"] is None
+    assert body["data"]["incident"]["id"] == str(incident.id)
 
 
-def test_resolve_incident_accepts_no_notes() -> None:
-    incident_id = uuid4()
-    response = client.post(
-        f"/api/v1/incidents/{incident_id}/resolve",
+def test_resolve_incident_returns_404_for_unknown_id(db_client: TestClient) -> None:
+    response = db_client.post(
+        f"/api/v1/incidents/{uuid4()}/resolve",
+        json={"notes": "fixed via restart"},
+        headers=_auth_headers(),
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_resolve_incident_accepts_no_notes(
+    db_client: TestClient, db_session: Session
+) -> None:
+    incident = _make_incident(db_session)
+    response = db_client.post(
+        f"/api/v1/incidents/{incident.id}/resolve",
         json={},
         headers=_auth_headers(),
     )
     assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+
+
+def test_resolve_incident_rejects_invalid_uuid() -> None:
+    response = client.post(
+        "/api/v1/incidents/not-a-uuid/resolve", json={}, headers=_auth_headers()
+    )
+    assert response.status_code == 422

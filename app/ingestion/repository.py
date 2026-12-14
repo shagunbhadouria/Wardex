@@ -1,8 +1,10 @@
 """Repository for the `metric_snapshots` table (Blueprint v2 3.2)."""
 
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.ingestion.models import MetricSnapshot
@@ -62,6 +64,55 @@ class MetricSnapshotRepository:
             .limit(limit)
             .all()
         )
+
+    def list_between(
+        self,
+        service_id: UUID,
+        start: datetime,
+        end: datetime,
+        *,
+        limit: Optional[int] = None,
+        exclude_anomalous: bool = False,
+    ) -> list[MetricSnapshot]:
+        """Snapshots for one service recorded in [start, end], oldest first.
+
+        Phase 7 evidence builder (app.incident_analysis.evidence): the
+        baseline window excludes rows already flagged anomalous so a spike
+        cannot inflate its own baseline, and the recent window includes
+        them because that's the behaviour under analysis. Ordering is
+        ascending so the LLM prompt reads chronologically; the caller
+        decides which end matters.
+        """
+        query = self.db.query(MetricSnapshot).filter(
+            MetricSnapshot.service_id == service_id,
+            MetricSnapshot.recorded_at >= start,
+            MetricSnapshot.recorded_at <= end,
+        )
+        if exclude_anomalous:
+            query = query.filter(MetricSnapshot.is_anomalous.is_(False))
+        query = query.order_by(MetricSnapshot.recorded_at.asc())
+        if limit is not None:
+            query = query.limit(limit)
+        return query.all()
+
+    def count_anomalous_since(self, service_id: UUID, since: datetime) -> int:
+        """Counts anomalous snapshots for a service since a timestamp.
+
+        This is the whole incident-confirmation rule's evidence (5.2):
+        "confirmed" means at least settings.INCIDENT_CONFIRMATION_COUNT
+        anomalous snapshots for the same service inside the window. Uses
+        the existing (is_anomalous, recorded_at) index from Blueprint 2.3.
+        """
+        count = (
+            self.db.query(func.count(MetricSnapshot.id))
+            .filter(
+                MetricSnapshot.service_id == service_id,
+                MetricSnapshot.is_anomalous.is_(True),
+                MetricSnapshot.recorded_at >= since,
+            )
+            .scalar()
+        )
+        return int(count or 0)
 
     def create(
         self,

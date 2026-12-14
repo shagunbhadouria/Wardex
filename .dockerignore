@@ -1,0 +1,9 @@
+.env
+.git
+.venv
+__pycache__
+*.joblib
+node_modules
+.pytest_cache
+.mypy_cache
+*.pyc

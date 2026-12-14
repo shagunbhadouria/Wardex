@@ -6,7 +6,7 @@
 # venv wholesale — meaning pytest, mypy, flake8, and pip-audit shipped
 # inside the deployed image. Split into two builder stages so the
 # `production` target only ever inherits from `builder-prod`.
-FROM python:3.11-slim as builder-prod
+FROM python:3.11-slim AS builder-prod
 
 WORKDIR /build
 
@@ -27,14 +27,14 @@ RUN pip install --no-cache-dir --user -r requirements.txt
 # Stage 2: Builder — adds dev/test dependencies on top of prod deps.
 # Used only by the `test` target (e.g. CI, local `docker build --target test`)
 # — never by `production`.
-FROM builder-prod as builder-dev
+FROM builder-prod AS builder-dev
 
 COPY requirements-dev.txt ./
 
 RUN pip install --no-cache-dir --user -r requirements-dev.txt
 
 # Stage 3: Test target — full dev/test toolchain, source code, for CI use
-FROM python:3.11-slim as test
+FROM python:3.11-slim AS test
 
 WORKDIR /app
 
@@ -55,7 +55,7 @@ RUN mkdir -p /app/models
 CMD ["pytest", "app/", "--cov=app", "--cov-report=term-missing"]
 
 # Stage 4: Production — prod dependencies only, no test tooling
-FROM python:3.11-slim as production
+FROM python:3.11-slim AS production
 
 WORKDIR /app
 

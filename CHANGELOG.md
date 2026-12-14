@@ -22,7 +22,7 @@ phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
 | 4 | Auth & security | 3 | Done |
 | 5 | Ingestion pipeline | 4 | Done |
 | 6 | ML models (Isolation Forest + XGBoost) | 4 | Done |
-| 7 | Incident analysis (LangGraph: Coordinator, Analysis, Correlation Guard) | 5 | **Next** |
+| 7 | Incident analysis (LangGraph: Coordinator, Analysis, Correlation Guard) | 5 | **Pushed for review** (`feature/phase-7-fix`, not merged) |
 | 8 | Self-healing (three-gate system) | 6 | Not started |
 | 9 | Observability (Prometheus + one Grafana dashboard) | 6 | Not started |
 | 10 | Security hardening | 7 | Not started |
@@ -43,11 +43,84 @@ phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
 | AUTH-001 | Google OAuth exchange never run against real Google endpoints | Open |
 | AUTH-002 | Single shared `METRICS_API_KEY`, not per-service keys | Open |
 | TYPE-001/002 | SQLAlchemy `Column[T]` typing false positives (mypy override list in `pyproject.toml`) | Open |
+| DB-006 | `conftest.py` `SAWarning: transaction already deassociated from connection` on rollback (documented in `conftest.py`) | Open, benign |
+| COV-001 | `app/shared/logging.py` at 62% coverage (lines 11–19) | Open |
+| COV-002 | `app/shared/middleware.py` at 82% coverage (lines 90–104, 148–163) | Open |
+| COV-003 | `app/shared/seed.py` at 0% coverage (lines 19–30); only run by `make seed` | Open |
+| ML-003 | `author_incident_rate` returns 0.0 for every author until Phase 8 writes `Deployment.outcome` | Open, resolved in Phase 8 |
+| LLM-001 | `MAX_COMPLETION_TOKENS` was a fixed 900, which truncated reasoning-model output | **Resolved (Phase 7)**: now `LLM_MAX_COMPLETION_TOKENS` (default 2000), config not constant, with a test |
+| LLM-002 | A service with fewer than ~13 snapshots had an empty baseline, so every deviation was +0.00% and the Guard rejected all claims | **Resolved (Phase 7)**: baseline now uses the non-anomalous rows before the first anomalous one, with a regression test |
 
 Not yet verified on a developer machine (could not be run in the build
 environment): `docker compose up` with real containers, and a run of the
 full stack against a real Docker daemon. CI Stage 2 does build the
 production image on GitHub.
+
+---
+
+## Phase 7 — Incident Analysis (branch `feature/phase-7-fix`)
+
+Not merged. Shagun reviews and merges; nothing on `main` changed.
+
+**WHAT WAS BUILT:**
+- `app/incident_analysis/` pipeline: `graph.py` / `graph_state.py`
+  (Coordinator → Analysis → Correlation Guard), `evidence.py` /
+  `evidence_builder.py` (window boundaries, metric/log/deployment
+  context), `guard.py` (Correlation Guard), `llm_client.py`,
+  `rule_based.py` (third fallback), `tasks.py` / `service.py`.
+- Guard: a claim that cites evidence which does not exist, or cites a
+  metric/log outside the window's evidence, is rejected before it can
+  reach an incident row.
+- `llm_client.py` writes one `llm_call_log` row per attempt, failures
+  included (R-96). Fallback order: configured provider → Ollama →
+  rule-based.
+- `/health` gained the `llm` key (`not_configured` / `healthy` /
+  `unhealthy`, 60s cache) — see Decision Log D2.
+- Tests added for guard, evidence, graph, llm client, rule-based
+  fallback, tasks; stale route tests rewritten around real incident
+  rows and explicit 404s. Suite: 235 → 269 tests.
+
+**DECISIONS MADE:**
+- **D1** LLM provider is NVIDIA's OpenAI-compatible API via the
+  existing provider-neutral `httpx` client, not Groq. `groq`,
+  `langchain-groq`, and unused `langchain` pins removed after proving
+  no import. Ollama second, rule-based third. Blueprint §7.2 has the
+  log row.
+- **D2** `/health` services keys are `api, db, redis, celery, llm`.
+  Blueprint §7.2 has the log row.
+- Correlation Guard evidence is checked against the evidence bundle
+  built for that incident, not against the LLM's own output.
+
+**OPEN ITEMS (before Phase 8):**
+- **D3 — answered: keep the broadcast.** `app/realtime/*` and
+  `app/shared/events.py` stay on the Phase 7 branch for good. No
+  frontend UI is built. See Blueprint §7.2 D3 row and
+  `docs/decisions-pending.md`.
+- **D4** No `dev` branch created; stacked `feature/phase-N-*` branches
+  are used instead.
+- Real-LLM smoke run (`make smoke-incident`) **passed** on 2026-12-15
+  with a real key: 20 snapshots (15 baseline + 5 anomalous), two real
+  LLM calls, no fallback, `status=diagnosed`, `confidence=0.98`,
+  `rejected_claims=0`, detected-to-diagnosed in 18.5s (target 60s).
+  Raw output in `docs/phase-7-evidence.md`.
+- The smoke run found three real script bugs: wrong response path on
+  `POST /services`, an `http://` URL passed to the WebSocket client, and
+  too few baseline readings (3) for a new service. All three fixed.
+- **R-66 mutation check done** in the container: breaking the Guard
+  made 5 Guard tests fail (5 failed, 2 passed); breaking the fallback
+  order made 1 test fail (1 failed, 2 passed). Both files restored;
+  raw output in `docs/phase-7-evidence.md`.
+
+**EVIDENCE:** `docs/phase-7-evidence.md` (raw command output, CI runs,
+mutation check).
+
+**COVERAGE (CI run 49396071152, test files excluded from the report):**
+`2444 stmts, 225 miss, 91%` total. The earlier "99%" figure counted
+the test files themselves. New debt rows COV-001, COV-002, COV-003
+for the three lowest source files.
+
+**BLUEPRINT DEVIATIONS:** the two provider rows in the Decision Log
+above; no schema, API-shape, or phase-scope changes.
 
 ---
 

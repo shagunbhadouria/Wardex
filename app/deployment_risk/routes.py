@@ -67,6 +67,8 @@ async def deployment_webhook(
     Auth is the HMAC signature over the raw body (not a bearer token), so
     the raw bytes are read and verified before any JSON parsing.
 
+    TECH DEBT: ML-001 — lines_changed in the scored payload is an estimate,
+    not a real diff stat (see payload_parser).
     TECH DEBT: OBS-003 — scoring is async (Blueprint 2.1), so risk_score
     is None in this 202 response. Blueprint 1.5's "< 800ms webhook to
     score displayed" is met on compute (~150ms measured) but has no

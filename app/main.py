@@ -13,6 +13,7 @@ from app.config import settings
 from app.deployment_risk.routes import router as deployments_router
 from app.incident_analysis.routes import router as incidents_router
 from app.ingestion.routes import router as ingestion_router
+from app.realtime.routes import router as realtime_router
 from app.services.routes import router as services_router
 from app.shared.health import get_service_health
 from app.shared.logging import logger, setup_logging
@@ -71,7 +72,8 @@ def create_app() -> FastAPI:
     # stub pending Isolation Forest (Phase 6). The deployment webhook's
     # DB write, HMAC verification, and XGBoost scoring remain Phase 6
     # scope together — see app.deployment_risk.routes docstring. LLM
-    # analysis (Phase 7) is still stubs — see R-69/R-77. /health is
+    # analysis (Phase 7) runs on the Celery worker and publishes to Redis;
+    # the WebSocket router below is the read side of that stream. /health is
     # deliberately unversioned (v2's endpoint table lists it as GET
     # /health, no prefix) since load balancers and container
     # orchestrators probe it and shouldn't need to track API versions.
@@ -81,6 +83,10 @@ def create_app() -> FastAPI:
     app.include_router(deployments_router, prefix=API_V1_PREFIX)
     app.include_router(incidents_router, prefix=API_V1_PREFIX)
     app.include_router(chaos_router, prefix=API_V1_PREFIX)
+    # WebSocket lives outside /api/v1: Blueprint 2.4 fixes the URL as
+    # ws://host/ws/dashboard, and a socket upgrade path is not a versioned
+    # REST resource.
+    app.include_router(realtime_router)
 
     @app.get(
         "/health",
@@ -91,10 +97,13 @@ def create_app() -> FastAPI:
     async def health_check() -> ApiResponse[HealthStatus]:
         """Returns application startup and connectivity health status.
 
-        TECH DEBT OBS-001 RESOLVED (Phase 5): db/redis/celery are now
-        real round-trip checks (app.shared.health), not hardcoded
-        values — see R-89. `groq` is still omitted, honestly, since
-        that client doesn't exist until Phase 7 (Incident Analysis).
+        TECH DEBT OBS-001 RESOLVED (Phase 5): db/redis/celery are real
+        round-trip checks (app.shared.health), not hardcoded values — see
+        R-89. Phase 7 adds `llm`: the Blueprint names this key `groq`,
+        but the client is provider-neutral now, so the key is `llm`
+        (author-approved deviation, logged in CHANGELOG.md). It reports
+        "not_configured" when only the mock key is set, never a fake
+        "healthy".
 
         overall `status` is "healthy" only if every checked service is
         healthy, "degraded" if some are down, matching the spirit of
