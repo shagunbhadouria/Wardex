@@ -89,6 +89,50 @@ def test_build_evidence_window_boundaries(db_session: Session) -> None:
     assert len(bundle.snapshots) >= 1 or bundle.snapshots == []
 
 
+def test_baseline_available_when_service_has_few_snapshots(
+    db_session: Session,
+) -> None:
+    """LLM-002: a new service must still get a baseline.
+
+    Regression: with fewer snapshots than EVIDENCE_RECENT_SNAPSHOT_LIMIT, the
+    old rule left no baseline rows, every deviation was +0.00%, and the Guard
+    rejected every claim for the wrong reason.
+    """
+    from app.ingestion.repository import MetricSnapshotRepository
+
+    svc = ServiceRepository(db_session).create(
+        name=f"ev-new-{uuid4()}", environment="production"
+    )
+    repo = MetricSnapshotRepository(db_session)
+    ids = []
+    for cpu in (10.0, 12.0, 11.0, 95.0, 97.0):
+        row = repo.create(
+            service_id=svc.id,
+            cpu_percent=cpu,
+            memory_percent=40.0,
+            error_rate=0.01,
+            api_latency_ms=100.0,
+        )
+        ids.append(row.id)
+    for snapshot_id in ids[-2:]:
+        repo.update_anomaly_result(
+            snapshot_id, anomaly_score=-0.5, is_anomalous=True
+        )
+    db_session.flush()
+
+    bundle = build_evidence(
+        db_session,
+        service_id=svc.id,
+        service_name=svc.name,
+        detected_at=datetime.now(timezone.utc) + timedelta(minutes=1),
+    )
+    assert bundle.baseline.available is True
+    assert bundle.baseline.sample_count == 3
+    anomalous = [s for s in bundle.snapshots if s.is_anomalous]
+    assert anomalous, "the two flagged snapshots should be in the bundle"
+    assert max(s.deviations_pct["cpu_percent"] for s in anomalous) > 100.0
+
+
 def test_deployment_lookup_list_between(db_session: Session) -> None:
     from datetime import datetime, timezone
 

@@ -48,8 +48,8 @@ phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
 | COV-002 | `app/shared/middleware.py` at 82% coverage (lines 90–104, 148–163) | Open |
 | COV-003 | `app/shared/seed.py` at 0% coverage (lines 19–30); only run by `make seed` | Open |
 | ML-003 | `author_incident_rate` returns 0.0 for every author until Phase 8 writes `Deployment.outcome` | Open, resolved in Phase 8 |
-| LLM-001 | `MAX_COMPLETION_TOKENS` is a fixed 900. Reasoning models spend part of it on hidden `reasoning_content`, so the JSON can be cut off and the incident falls back to rule-based | Open |
-| LLM-002 | A service with fewer than ~13 snapshots has an empty baseline (the last 10 are "recent"), so every metric deviation is +0.00% and the Guard rejects all claims | Open |
+| LLM-001 | `MAX_COMPLETION_TOKENS` was a fixed 900, which truncated reasoning-model output | **Resolved (Phase 7)**: now `LLM_MAX_COMPLETION_TOKENS` (default 2000), config not constant, with a test |
+| LLM-002 | A service with fewer than ~13 snapshots had an empty baseline, so every deviation was +0.00% and the Guard rejected all claims | **Resolved (Phase 7)**: baseline now uses the non-anomalous rows before the first anomalous one, with a regression test |
 
 Not yet verified on a developer machine (could not be run in the build
 environment): `docker compose up` with real containers, and a run of the

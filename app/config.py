@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     LLM_MODEL_SMART: str = "meta/llama-3.3-70b-instruct"
     LLM_TIMEOUT_SECONDS: int = 30
     LLM_MAX_RETRIES: int = 2
+    # Output-token cap per call (LLM-001). Config, not a constant: reasoning
+    # models spend part of this budget on hidden reasoning before they emit
+    # the JSON, so a cap sized for a plain chat model truncates their answer
+    # and the incident falls back to rule-based for no real reason.
+    LLM_MAX_COMPLETION_TOKENS: int = 2000
     # Backoff base for 429/5xx/timeout retries (provider Retry-After is
     # honored when present, capped in llm_client.MAX_RETRY_AFTER_SECONDS).
     LLM_RETRY_BASE_DELAY_SECONDS: float = 2.0

@@ -152,6 +152,30 @@ def classify_severity(latest: Optional[MetricEvidence], deviation_pct: float) ->
     return "low"
 
 
+def select_baseline_rows(rows: list[Any], recent_ids: set[Any]) -> list[Any]:
+    """Non-anomalous rows the baseline mean is computed from (LLM-002).
+
+    Preferred rule: every non-anomalous row recorded BEFORE the first
+    anomalous one. A service created minutes ago has fewer rows than
+    EVIDENCE_RECENT_SNAPSHOT_LIMIT, so the old rule ("everything outside the
+    recent window") selected nothing, every deviation computed to +0.00%,
+    and the Guard rejected every claim as `insufficient_deviation` — a false
+    rejection caused by the data shape, not by the model.
+
+    Fallback, used while no row is flagged anomalous yet: the old rule, all
+    non-anomalous rows outside the recent window. If that is also empty the
+    baseline is honestly unavailable rather than invented.
+    """
+    clean = [row for row in rows if not bool(row.is_anomalous)]
+    flagged = [row.id for row in rows if bool(row.is_anomalous)]
+    if flagged:
+        cutoff = min(flagged)
+        before_incident = [row for row in clean if row.id < cutoff]
+        if before_incident:
+            return before_incident
+    return [row for row in clean if row.id not in recent_ids]
+
+
 def build_evidence(
     db: Session,
     *,
@@ -164,9 +188,10 @@ def build_evidence(
     """Builds the bundle for one incident (5.3), all via repositories.
 
     Recent window: the last EVIDENCE_RECENT_SNAPSHOT_LIMIT snapshots at or
-    before `detected_at`. Baseline: the rest of the
-    EVIDENCE_BASELINE_WINDOW_MINUTES window, excluding already-anomalous
-    rows so a spike cannot inflate its own baseline.
+    before `detected_at`. Baseline: the non-anomalous rows before the first
+    anomalous one (see `select_baseline_rows`, LLM-002) — a spike never
+    contributes to its own baseline, and a service with only a handful of
+    rows still gets one.
     """
     detected = as_utc(detected_at)
     window_start = detected - timedelta(
@@ -175,9 +200,7 @@ def build_evidence(
     rows = MetricSnapshotRepository(db).list_between(service_id, window_start, detected)
     recent_rows = rows[-settings.EVIDENCE_RECENT_SNAPSHOT_LIMIT :]
     recent_ids = {row.id for row in recent_rows}
-    baseline_rows = [
-        row for row in rows if row.id not in recent_ids and not bool(row.is_anomalous)
-    ]
+    baseline_rows = select_baseline_rows(rows, recent_ids)
     baseline = compute_baseline(baseline_rows)
     snapshots = [_metric_evidence(row, baseline) for row in recent_rows]
     bucket = time_bucket_for(detected)

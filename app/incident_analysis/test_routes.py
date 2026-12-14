@@ -52,13 +52,21 @@ def test_list_incidents_rejects_missing_auth() -> None:
     assert response.json()["error"]["code"] == "UNAUTHORIZED"
 
 
-def test_list_incidents_returns_empty_list_stub() -> None:
+def test_list_incidents_returns_list_envelope() -> None:
+    """Checks the envelope, not emptiness.
+
+    The old version asserted the whole incidents table was empty, so it
+    passed only on a fresh database and failed on any machine where a real
+    run had stored an incident (the canonical container command points at
+    the dev database, not a test one). That is a test-isolation bug, not a
+    route bug: the endpoint did the right thing both times.
+    """
     response = client.get("/api/v1/incidents", headers=_auth_headers())
     assert response.status_code == 200
     body = response.json()
     assert body["success"] is True
-    assert body["data"]["incidents"] == []
-    assert body["data"]["total"] == 0
+    assert isinstance(body["data"]["incidents"], list)
+    assert body["data"]["total"] == len(body["data"]["incidents"])
 
 
 def test_list_incidents_accepts_optional_filters() -> None:

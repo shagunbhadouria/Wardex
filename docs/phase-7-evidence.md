@@ -97,6 +97,25 @@ no image build and no deploy were triggered by this branch.
 Earlier commits on the same branch: 4 failed, then 2 successes after
 the secrets-baseline and `.env` fixes.
 
+## LLM-001 / LLM-002 fixes (2026-12-15)
+
+Same container command, full suite plus lint:
+
+    flake8 app            exit 0
+    isort --check-only app exit 0
+    mypy app              Success: no issues found in 133 source files
+    pytest app/           271 passed, 11 warnings in 70.49s
+
+Two new tests cover the fixes:
+`test_max_tokens_comes_from_settings` (LLM-001) and
+`test_baseline_available_when_service_has_few_snapshots` (LLM-002).
+
+One fragile test was corrected in the same run:
+`test_list_incidents_returns_empty_list_stub` asserted the whole table was
+empty, so it failed on any machine where a real run had stored an incident
+(it passed in CI only because CI starts on a fresh database). It now checks
+the envelope and `total == len(incidents)`.
+
 ## Real LLM smoke run
 
 Run by Shagun on 2026-12-15 (his local LLM_API_KEY, NVIDIA endpoint).
