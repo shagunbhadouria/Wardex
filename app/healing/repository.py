@@ -67,12 +67,16 @@ class RemediationRepository:
     ) -> Remediation:
         """Update gate pass/fail status and success flag (Phase 8 three-gate)."""
         if gate1_passed is not None:
+            # type: ignore[assignment]
             row.gate1_passed = gate1_passed
         if gate2_passed is not None:
+            # type: ignore[assignment]
             row.gate2_passed = gate2_passed
         if gate3_passed is not None:
+            # type: ignore[assignment]
             row.gate3_passed = gate3_passed
         if success is not None:
+            # type: ignore[assignment]
             row.success = success
         self.db.flush()
         return row
