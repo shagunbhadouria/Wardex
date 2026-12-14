@@ -77,7 +77,7 @@ class Incident(Base):
 
 
 class LlmCallLog(Base):
-    """A single logged call to the Groq LLM API, per R-96.
+    """A single logged call to the LLM API, per R-96.
 
     Implements Rule R-96 directly (log inputs, outputs, latency; cost is
     derivable from model + token counts, not stored redundantly as its
