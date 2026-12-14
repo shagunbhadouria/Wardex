@@ -97,7 +97,11 @@ class MetricEvidence:
 
     @property
     def evidence_id(self) -> str:
-        return f"metric: {self.snapshot_id}"
+        # No space after the colon: the prompt's own sample answer cites
+        # "metric:1", so an id of "metric: 1" never matched what the model
+        # was told to write, and every claim it made was rejected as citing
+        # evidence that does not exist (P7-1). Ids are `kind:value`.
+        return f"metric:{self.snapshot_id}"
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -123,7 +127,7 @@ class DeploymentEvidence:
 
     @property
     def evidence_id(self) -> str:
-        return f"deployment: {self.deployment_id}"
+        return f"deployment:{self.deployment_id}"
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -148,7 +152,7 @@ class PastIncidentEvidence:
 
     @property
     def evidence_id(self) -> str:
-        return f"incident: {self.incident_id}"
+        return f"incident:{self.incident_id}"
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -176,7 +180,7 @@ class EvidenceBundle:
 
     def evidence_ids(self) -> set[str]:
         """Every citable id. Claims citing anything else are rejected."""
-        ids = {"baseline: " + metric for metric in METRIC_NAMES}
+        ids = {"baseline:" + metric for metric in METRIC_NAMES}
         ids.update(s.evidence_id for s in self.snapshots)
         ids.update(d.evidence_id for d in self.deployments)
         ids.update(p.evidence_id for p in self.similar_past)

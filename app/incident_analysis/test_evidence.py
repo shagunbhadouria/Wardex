@@ -89,6 +89,13 @@ def test_build_evidence_window_boundaries(db_session: Session) -> None:
     assert len(bundle.snapshots) >= 1 or bundle.snapshots == []
 
 
+def test_evidence_ids_use_kind_colon_value() -> None:
+    """P7-1: ids must match the shape the prompt's sample answer uses."""
+    from app.incident_analysis.test_support import make_metric
+
+    assert make_metric(snapshot_id=7).evidence_id == "metric:7"
+
+
 def test_baseline_available_when_service_has_few_snapshots(
     db_session: Session,
 ) -> None:
