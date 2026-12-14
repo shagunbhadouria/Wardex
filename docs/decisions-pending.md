@@ -29,3 +29,36 @@ files are kept on purpose, and each one has a line in
 ## D4 — dev branch
 
 Using stacked `feature/phase-N-*` branches; no `dev` branch created.
+
+## D5 — free-text root cause and recommended action
+
+**Answered by Shagun: keep the text, but mark it unverified.** The
+narrative stays in the incident and is labelled `unverified_narrative`
+when no Guard-supported claim backs it. Healing must read only
+Guard-supported claims, never the narrative text.
+Status: recorded, not yet implemented.
+
+## D6 — Gate 3 cold start
+
+**Answered by Shagun: both options.**
+
+1. Shadow mode: a remediation is recorded as a candidate and its outcome
+   is confirmed by a human (or by the 15-minute recovery check), and
+   Gate 3 counts only confirmed successes.
+2. Labelled synthetic seed: `make seed` writes a demo history that is
+   marked synthetic in the data, for demos only.
+Status: recorded, not yet implemented.
+
+## D7 — Docker socket scope
+
+**Answered by Shagun: restart only labelled containers.** A container
+may be restarted only when it carries a compose label such as
+`wardex.restartable=true`. Container names are never derived from the
+user-supplied service name. The socket risk is documented per R-65.
+Status: recorded, not yet implemented.
+
+## Open input
+
+`PHASE7-REVIEW-FINDINGS.md` is not in the repo, so the Phase 7 review
+items (for example P7-1, evidence ID mismatch) are not started. Work on
+Phase 8 is paused until that file arrives.
