@@ -24,7 +24,6 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.incident_analysis.llm_log_repository import LlmCallLogRepository
 from app.incident_analysis.llm_types import (
-    MAX_COMPLETION_TOKENS,
     MODEL_ROLE_FAST,
     LlmError,
     LlmHttpError,
@@ -164,7 +163,7 @@ class LlmClient:
             "model": provider.model,
             "messages": messages,
             "temperature": 0.1,
-            "max_tokens": MAX_COMPLETION_TOKENS,
+            "max_tokens": settings.LLM_MAX_COMPLETION_TOKENS,
         }
         if json_mode:
             # Advisory only — the response is validated with Pydantic

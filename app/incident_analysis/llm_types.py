@@ -10,10 +10,10 @@ from typing import Optional
 
 from app.config import settings
 
-#: Upper bound on generated tokens per call. Well under typical hosted
-#: per-request output caps, and enough for one structured JSON answer; the
-#: pipeline deliberately uses a few small calls rather than one huge one.
-MAX_COMPLETION_TOKENS = 900
+#: The per-call output cap moved to settings.LLM_MAX_COMPLETION_TOKENS
+#: (LLM-001): reasoning models spend part of the budget on hidden
+#: `reasoning_content`, so a fixed 900 truncated their JSON and pushed the
+#: incident onto the rule-based fallback.
 
 #: A provider's Retry-After header is honored, but never for longer than
 #: this — a 10-minute header would otherwise blow the pipeline's whole

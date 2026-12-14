@@ -93,7 +93,9 @@ def create_service(api: str, token: str) -> str:
     )
     if response.status_code != 201:
         _fail(f"create service failed: {response.status_code} {response.text}")
-    service_id = response.json()["data"]["service"]["id"]
+    # POST /services returns ApiResponse[ServiceResponse], so the service
+    # fields are directly under "data" (no extra "service" wrapper).
+    service_id = response.json()["data"]["id"]
     print(f"service created: {name} ({service_id})")
     return service_id
 
@@ -105,16 +107,36 @@ def post_spike(api: str, service_id: str) -> None:
     120-second window, so a single blip is correctly NOT enough to open an
     incident.
     """
-    readings = [
+    # 15 normal readings before the spike, not 3: the evidence builder keeps
+    # the last EVIDENCE_RECENT_SNAPSHOT_LIMIT (10) snapshots as "recent" and
+    # computes the baseline from the rest. With fewer than ~13 total readings
+    # a fresh service has an empty baseline, every deviation computes to
+    # 0.00%, and the Guard rejects every claim for the wrong reason.
+    normal = [
         (20, 30, 0.01, 90),
         (22, 31, 0.01, 95),
         (21, 32, 0.02, 88),
+        (23, 30, 0.01, 92),
+        (20, 31, 0.02, 96),
+        (22, 32, 0.01, 89),
+        (21, 30, 0.02, 94),
+        (23, 31, 0.01, 91),
+        (20, 32, 0.02, 93),
+        (22, 30, 0.01, 97),
+        (21, 31, 0.02, 90),
+        (23, 32, 0.01, 95),
+        (20, 30, 0.02, 92),
+        (22, 31, 0.01, 88),
+        (21, 32, 0.02, 96),
+    ]
+    spike = [
         (93, 88, 6.5, 1400),
         (95, 90, 7.2, 1650),
         (94, 91, 8.1, 1800),
         (96, 92, 6.9, 1500),
         (97, 93, 7.5, 1750),
     ]
+    readings = normal + spike
     for cpu, memory, errors, latency in readings:
         response = requests.post(
             f"{api}/services/{service_id}/metrics",
@@ -131,7 +153,10 @@ def post_spike(api: str, service_id: str) -> None:
         if response.status_code != 201:
             _fail(f"metric post failed: {response.status_code} {response.text}")
         time.sleep(0.4)
-    print(f"posted {len(readings)} metric snapshots (last 5 anomalous)")
+    print(
+        f"posted {len(readings)} metric snapshots "
+        f"({len(normal)} baseline + {len(spike)} anomalous)"
+    )
 
 
 def wait_for_incident(api: str, token: str, service_id: str, timeout: int) -> dict:
@@ -161,14 +186,24 @@ def wait_for_incident(api: str, token: str, service_id: str, timeout: int) -> di
     raise AssertionError("unreachable")
 
 
+def to_ws_url(base: str) -> str:
+    """Turns http(s):// into ws(s):// — websockets rejects the http scheme."""
+    if base.startswith("https://"):
+        return "wss://" + base[len("https://"):]
+    if base.startswith("http://"):
+        return "ws://" + base[len("http://"):]
+    return base
+
+
 def collect_events(
     ws_url: str, token: str, stop: threading.Event, log: list[dict[str, Any]]
 ) -> threading.Thread:
     """Reads dashboard events on a background thread until `stop` is set."""
 
     def _run() -> None:
+        url = f"{to_ws_url(ws_url)}/ws/dashboard?token={token}"
         try:
-            with connect(f"{ws_url}/ws/dashboard?token={token}", open_timeout=10) as ws:
+            with connect(url, open_timeout=10) as ws:
                 while not stop.is_set():
                     try:
                         raw = ws.recv(timeout=1.0)
@@ -176,7 +211,9 @@ def collect_events(
                         continue
                     log.append(json.loads(raw))
         except Exception as exc:  # noqa: BLE001 — reported, never fatal here
-            print(f"  (websocket capture ended: {exc})")
+            # Never echo the token: the exception text carries the full URL.
+            message = str(exc).replace(token, "<redacted>")
+            print(f"  (websocket capture ended: {message})")
 
     thread = threading.Thread(target=_run, daemon=True)
     thread.start()
