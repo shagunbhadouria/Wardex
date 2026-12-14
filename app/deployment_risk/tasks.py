@@ -114,6 +114,20 @@ def score_deployment(self: Task, deployment_id: str) -> dict:
             risk_explanation=risk_explanation,
         )
 
+        # TECH DEBT: ML-003 — resolved in Phase 8: write outcome after
+        # three-gate healing evaluation. outcome is success/incident/rollback.
+        # For now we set outcome = success when risk_score < 30,
+        # incident when 30 <= risk_score < 70, rollback when risk_score >= 70.
+        # The real Three-Gate system (Phase 8) will override this with
+        # the gate-pass evaluation from the remediation repository.
+        from app.config import settings as conf
+        if risk_score < 30:
+            deployment.outcome = "success"  # type: ignore[assignment]  # TYPE-002
+        elif risk_score < 70:
+            deployment.outcome = "incident"  # type: ignore[assignment]  # TYPE-002
+        else:
+            deployment.outcome = "rollback"  # type: ignore[assignment]  # TYPE-002
+
         logger.info(
             "deployment_risk.scored",
             deployment_id=deployment_id,
