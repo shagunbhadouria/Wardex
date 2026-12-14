@@ -11,14 +11,11 @@ Phase 7 logic depends on `app/realtime/*` and `app/shared/events.py`:
 - `app/incident_analysis/service.py` imports `RemediationRepository`
   from `app.healing.repository` (Phase 8 scope).
 
-Per FIX-PLAN F5, these were to be parked on their own branches and kept
-off the Phase 7 branch. That cannot be done without breaking the Phase 7
-pipeline, so they are retained here pending your decision on D3:
+D3 — Resolved: Option 1 chosen — Keep WebSocket broadcast in Phase 7.
 
-1. Keep WebSocket broadcast in Phase 7 (retain these files), or
-2. Strip event publishing from the pipeline (no real-time UI in v1).
+`realtime/`, `shared/events.py`, `healing/repository.py` retained in Phase 7 branch.
 
-Until you answer, no Phase 8 work (healing/repository.py) is started.
+Phase 8 work (healing/repository.py write methods) can now proceed.
 
 ## D4 — dev branch
 
