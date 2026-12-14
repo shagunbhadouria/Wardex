@@ -120,7 +120,6 @@ def score_deployment(self: Task, deployment_id: str) -> dict:
         # incident when 30 <= risk_score < 70, rollback when risk_score >= 70.
         # The real Three-Gate system (Phase 8) will override this with
         # the gate-pass evaluation from the remediation repository.
-        from app.config import settings as conf
         if risk_score < 30:
             deployment.outcome = "success"  # type: ignore[assignment]  # TYPE-002
         elif risk_score < 70:
