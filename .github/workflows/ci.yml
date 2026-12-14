@@ -2,7 +2,7 @@ name: SentinelAI CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main, dev, feature/phase-7-fix ]
   pull_request:
     branches: [ main, dev ]
 
