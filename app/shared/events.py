@@ -13,8 +13,8 @@ Wire format is one envelope around the Blueprint's exact payload:
     {"event": "<name>", "data": {<Blueprint 2.4 payload>}, "timestamp": iso}
 
 Publishing failures are logged and returned as False, never raised: an
-incident that was correctly analysed and persisted must not be re-run (or
-worse, marked failed) because a dashboard socket didn't get the update.
+incident that was correctly analysed and persisted must not be re-run
+(or worse, marked failed) because a dashboard socket didn't get the update.
 """
 
 import json
@@ -31,6 +31,9 @@ ANOMALY_DETECTED = "anomaly_detected"
 ANALYSIS_STATUS = "analysis_status"
 INCIDENT_DIAGNOSED = "incident_diagnosed"
 DEPLOYMENT_SCORED = "deployment_scored"
+HEALING_ACTION = "healing_action"  # Phase 8: three-gate evaluation result
+
+DEFAULT_TIMEOUT_SECONDS = 10
 
 
 def build_event_message(event: str, payload: dict[str, Any]) -> str:

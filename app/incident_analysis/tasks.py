@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 # table these queries touch must be imported here — same root cause as the
 # Phase 5/6 fixes documented in app.ingestion.tasks.
 import app.deployment_risk.models  # noqa: F401,E402
+import app.healing.service  # noqa: F401,E402  # Phase 8: healing gates + executor
 import app.ingestion.models  # noqa: F401,E402
 import app.services.models  # noqa: F401,E402
 from app.celery_app import celery
@@ -122,6 +123,31 @@ def _analyse(db: Session, incident_id: str, incident: Any) -> dict[str, Any]:
             "rejected_claims": result.rejected_dicts(),
         },
     )
+
+    # --- Phase 8: evaluate gates, execute, publish ---
+    try:
+        service_name = str(service.name) if service is not None else None
+        row = app.healing.service.evaluate_and_execute(
+            db, incident=incident, service_name=service_name
+        )
+        # Log the outcome regardless; a broken healing check must not
+        # mark the analysis failed, per Rule R-77.
+        if row is not None:
+            logger.info(
+                "healing.gate_eval",
+                incident_id=incident_id,
+                action=row.action_type,
+                exec=row.executed,
+                success=row.success if row.success is not None else None,
+            )
+    except Exception as exc:  # noqa: BLE001 — healing never blocks analysis
+        logger.error(
+            "healing.evaluation_failed",
+            incident_id=incident_id,
+            error=str(exc),
+        )
+    # ----------------------------
+
     return {
         "incident_id": incident_id,
         "status": "diagnosed",

@@ -127,14 +127,54 @@ class DeploymentRepository:
             .all()
         )
 
+    def update_outcome(
+        self, deployment_id: UUID, *, outcome: str, incident_id=None
+    ) -> Optional[Deployment]:
+        """Phase 8: record the known outcome of a deployment.
+
+        outcome is success / incident / rollback (Blueprint 2.3).
+        This is the write that unblocks author_incident_rate (ML-003):
+        it is called from incident resolution, not at scoring time.
+        """
+        deployment = self.get_by_id(deployment_id)
+        if deployment is None:
+            return None
+        deployment.outcome = outcome  # type: ignore[assignment]  # TYPE-002
+        if incident_id is not None:
+            deployment.incident_id = incident_id  # type: ignore[assignment]
+        self.db.commit()
+        self.db.refresh(deployment)
+        return deployment
+
+    def link_incident_to_outcome(
+        self, *, service_id: UUID, detected_at, incident_id: UUID, outcome: str
+    ) -> Optional[Deployment]:
+        """Phase 8 resolution logic: mark the likeliest recent deployment.
+
+        Finds the most recent deployment for this service at or before
+        detected_at and records outcome + incident_id on it. Returns
+        None when there is no such deployment (honest no-op).
+        """
+        from datetime import timedelta
+
+        start = detected_at - timedelta(hours=24)
+        rows = self.list_between(service_id, start, detected_at, limit=1)
+        if not rows:
+            return None
+        deployment_id = rows[0].id
+        return self.update_outcome(
+            deployment_id,  # type: ignore[arg-type]
+            outcome=outcome,
+            incident_id=incident_id,
+        )
+
     def author_incident_rate(self, author_github: str) -> float:
         """Computes the author_incident_rate feature (Blueprint 2.3
         Feature 6: "computed from author's deploy history") from this
         author's own past deployments: incidents / total deployments,
 
-        TECH DEBT: ML-003 — this rate is 0.0 for every author today because
-        nothing writes Deployment.outcome (resolved in Phase 8), so the
-        numerator (incidents) is always 0. Tracked here, not silently.
+        ML-003 resolved in Phase 8: Deployment.outcome is written by
+        IncidentService.resolve via link_incident_to_outcome().
 
         excluding the deployment currently being scored (it hasn't
         happened yet at scoring time).

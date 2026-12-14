@@ -189,3 +189,62 @@ def test_list_all_with_no_filter_returns_all(db_session: Session) -> None:
     results = repo.list_all()
 
     assert any(d.service_id == svc.id for d in results)
+
+
+def test_update_outcome_writes_outcome_and_incident(
+    db_session: Session,
+) -> None:
+    svc = ServiceRepository(db_session).create(
+        name="outcome-write-test", environment="production"
+    )
+    from app.incident_analysis.models import Incident
+
+    incident = Incident(service_id=svc.id, severity="high")
+    db_session.add(incident)
+    db_session.commit()
+    db_session.refresh(incident)
+    repo = DeploymentRepository(db_session)
+    deployment = repo.create(
+        service_id=svc.id,
+        commit_sha="1" * 40,
+        author_github="octocat",
+        deployed_at=datetime.now(timezone.utc),
+    )
+    updated = repo.update_outcome(
+        deployment.id, outcome="incident", incident_id=incident.id
+    )
+    assert updated is not None
+    assert updated.outcome == "incident"
+    assert updated.incident_id == incident.id
+
+
+def test_link_incident_to_outcome_marks_recent_deployment(
+    db_session: Session,
+) -> None:
+    svc = ServiceRepository(db_session).create(
+        name="outcome-link-test", environment="production"
+    )
+    from app.incident_analysis.models import Incident
+
+    now = datetime.now(timezone.utc)
+    incident = Incident(service_id=svc.id, severity="high", detected_at=now)
+    db_session.add(incident)
+    db_session.commit()
+    db_session.refresh(incident)
+    repo = DeploymentRepository(db_session)
+    deployment = repo.create(
+        service_id=svc.id,
+        commit_sha="2" * 40,
+        author_github="octocat",
+        deployed_at=now,
+    )
+    linked = repo.link_incident_to_outcome(
+        service_id=svc.id,
+        detected_at=now,
+        incident_id=incident.id,
+        outcome="incident",
+    )
+    assert linked is not None
+    assert linked.id == deployment.id
+    assert linked.outcome == "incident"
+    assert linked.incident_id == incident.id
