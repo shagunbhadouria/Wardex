@@ -36,7 +36,8 @@ Using stacked `feature/phase-N-*` branches; no `dev` branch created.
 narrative stays in the incident and is labelled `unverified_narrative`
 when no Guard-supported claim backs it. Healing must read only
 Guard-supported claims, never the narrative text.
-Status: recorded, not yet implemented.
+Status: **implemented** — `AnalysisResult.narrative_unverified` is always
+`True`; healing reads Guard-supported claims only.
 
 ## D6 — Gate 3 cold start
 
@@ -47,7 +48,8 @@ Status: recorded, not yet implemented.
    Gate 3 counts only confirmed successes.
 2. Labelled synthetic seed: `make seed` writes a demo history that is
    marked synthetic in the data, for demos only.
-Status: recorded, not yet implemented.
+Status: **implemented** — recovery check decides `success`;
+`app/shared/seed.py` writes labelled synthetic history.
 
 ## D7 — Docker socket scope
 
@@ -55,7 +57,8 @@ Status: recorded, not yet implemented.
 may be restarted only when it carries a compose label such as
 `wardex.restartable=true`. Container names are never derived from the
 user-supplied service name. The socket risk is documented per R-65.
-Status: recorded, not yet implemented.
+Status: **implemented** — restart only targets containers labelled
+`wardex.restartable=true` + `wardex.service=<name>`.
 
 ## Open input
 

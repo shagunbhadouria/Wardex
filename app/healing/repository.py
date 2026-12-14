@@ -13,6 +13,7 @@ repository is where a query against it belongs, even when the caller is
 another feature's service.
 """
 
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -34,6 +35,27 @@ class RemediationRepository:
             .order_by(Remediation.executed_at.asc())
             .all()
         )
+
+    def get_by_id(self, remediation_id: UUID) -> Optional[Remediation]:
+        """One attempt by id; None when the row is gone."""
+        return (
+            self.db.query(Remediation)
+            .filter(Remediation.id == remediation_id)
+            .one_or_none()
+        )
+
+    def record_outcome(
+        self,
+        row: Remediation,
+        *,
+        success: bool,
+        recovery_time_seconds: int,
+    ) -> Remediation:
+        """Writes the verified recovery verdict (P8-1)."""
+        row.success = success  # type: ignore[assignment]
+        row.recovery_time_seconds = recovery_time_seconds  # type: ignore
+        self.db.flush()
+        return row
 
     def create(
         self,

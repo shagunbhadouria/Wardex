@@ -34,6 +34,24 @@ def _make_incident(
     return incident
 
 
+def test_healing_failure_does_not_discard_the_stored_diagnosis(
+    db_session: Session,
+) -> None:
+    """P8-4: healing gets its own transaction after the diagnosis commit."""
+    incident = _make_incident(db_session, name="svc-p8-4")
+    incident.root_cause = "stored diagnosis"  # type: ignore[assignment]
+    db_session.commit()
+    with patch(
+        "app.healing.service.evaluate_gates", side_effect=RuntimeError("boom")
+    ):
+        assert evaluate_and_execute(db_session, incident=incident) is None
+    stored = (
+        db_session.query(Incident).filter(Incident.id == incident.id).one()
+    )
+    assert stored.root_cause == "stored diagnosis"
+    assert stored.confidence_score == 0.9
+
+
 def test_no_action_returns_none(db_session: Session) -> None:
     incident = _make_incident(db_session, name="svc-no-action", action="x")
     incident.remediation_action = None  # type: ignore[assignment]
@@ -75,11 +93,16 @@ def test_passing_gates_execute_and_publish(db_session: Session) -> None:
         with patch(
             "app.healing.service.execute_remediation", return_value=True
         ):
-            row = evaluate_and_execute(
-                db_session, incident=incident, service_name="api"
-            )
+            with patch(
+                "app.healing.service.schedule_recovery_check"
+            ) as scheduled:
+                row = evaluate_and_execute(
+                    db_session, incident=incident, service_name="api"
+                )
     assert row is not None
     assert row.executed is True
-    assert row.success is True
+    # P8-1: success stays NULL until the recovery check verifies it.
+    assert row.success is None
+    scheduled.assert_called_once_with(str(row.id))
     pub.assert_called_once()
     assert pub.call_args[0][0] == "healing_action"

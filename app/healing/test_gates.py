@@ -2,6 +2,7 @@
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.healing.gates import (
     ACTION_RISK_CLASS,
     count_successful_remediations,
@@ -114,6 +115,105 @@ def test_gate3_count_is_scoped_to_service_and_anomaly(
         action_type="container_restart",
     )
     assert count == 0
+
+
+def test_gate1_is_strict_at_the_configured_threshold(
+    db_session: Session,
+) -> None:
+    """Boundary: confidence EXACTLY at the threshold fails Gate 1 (`>`)."""
+    incident = _make_incident(
+        db_session,
+        name="gate1-boundary",
+        confidence=settings.CONFIDENCE_GATE_THRESHOLD,
+    )
+    result = evaluate_gates(
+        db_session, incident=incident, action_type="container_restart"
+    )
+    assert result.gate1_passed is False
+
+
+def test_gate3_passes_at_exactly_the_minimum_count(
+    db_session: Session,
+) -> None:
+    """Boundary: exactly MIN_HEALING_SUCCESSES passes Gate 3 (`>=`)."""
+    incident = _make_incident(db_session, name="gate3-boundary")
+    _seed_successes(
+        db_session, incident, settings.MIN_HEALING_SUCCESSES, "container_restart"
+    )
+    result = evaluate_gates(
+        db_session, incident=incident, action_type="container_restart"
+    )
+    assert result.gate3_passed is True
+
+
+def test_gate3_fails_one_below_the_minimum(db_session: Session) -> None:
+    incident = _make_incident(db_session, name="gate3-boundary-low")
+    _seed_successes(
+        db_session,
+        incident,
+        settings.MIN_HEALING_SUCCESSES - 1,
+        "container_restart",
+    )
+    result = evaluate_gates(
+        db_session, incident=incident, action_type="container_restart"
+    )
+    assert result.gate3_passed is False
+
+
+def test_unverified_attempts_do_not_count_towards_gate3(
+    db_session: Session,
+) -> None:
+    """P8-1: an executed attempt with success NULL proves nothing."""
+    incident = _make_incident(db_session, name="gate3-unverified")
+    for _ in range(settings.MIN_HEALING_SUCCESSES):
+        db_session.add(
+            Remediation(
+                incident_id=incident.id,  # type: ignore[arg-type]
+                action_type="container_restart",
+                gate1_passed=True,
+                gate2_passed=True,
+                gate3_passed=True,
+                executed=True,
+                success=None,
+            )
+        )
+    db_session.commit()
+    result = evaluate_gates(
+        db_session, incident=incident, action_type="container_restart"
+    )
+    assert result.gate3_passed is False
+
+
+def test_seed_history_is_the_documented_way_out_of_the_cold_start(
+    db_session: Session,
+) -> None:
+    """P8-2 / D6: empty history blocks Gate 3; labelled seed history opens it."""
+    # `_seed` writes through the test session, so the rollback at the end of
+    # this test removes every seeded row (no pollution of the shared DB).
+    from app.shared.seed import _seed
+
+    fresh = _make_incident(db_session, name="cold-start")
+    blocked = evaluate_gates(
+        db_session, incident=fresh, action_type="container_restart"
+    )
+    assert blocked.gate3_passed is False
+
+    demo_service = _seed(db_session)
+    history = Incident(
+        service_id=demo_service.id,
+        severity="high",
+        anomaly_type="cpu_spike",
+        confidence_score=0.95,
+        remediation_action="container_restart",
+        status="diagnosed",
+    )
+    db_session.add(history)
+    db_session.commit()
+    opened = evaluate_gates(
+        db_session, incident=history, action_type="container_restart"
+    )
+    assert opened.gate3_passed is True
+    assert opened.executed is True
 
 
 def test_risk_class_covers_all_recommended_actions() -> None:

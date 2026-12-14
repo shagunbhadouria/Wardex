@@ -54,6 +54,38 @@ def _publish_terminal_stage(
     )
 
 
+def _link_deployment_outcome(db: Session, incident: Any, result: Any) -> None:
+    """P8-5: only a Guard-supported deployment claim may mark a deployment.
+
+    The old rule blamed the most recent deployment within 24 hours for every
+    incident, which corrupted `author_incident_rate` with deployments that
+    had nothing to do with it. Now: no supported `recent_deployment` claim,
+    no `outcome` write.
+    """
+    from app.deployment_risk.repository import DeploymentRepository
+
+    for claim in result.claims:
+        if claim.claim_type.value == "recent_deployment" and claim.deployment_id:
+            DeploymentRepository(db).link_incident_to_outcome(
+                service_id=incident.service_id,
+                detected_at=incident.detected_at,
+                incident_id=incident.id,
+                outcome="incident",
+                deployment_id=claim.deployment_id,
+            )
+            logger.info(
+                "healing.deployment_linked",
+                incident_id=str(incident.id),
+                deployment_id=claim.deployment_id,
+            )
+            return
+    logger.info(
+        "healing.deployment_not_linked",
+        incident_id=str(incident.id),
+        reason="no supported recent_deployment claim",
+    )
+
+
 def _analyse(db: Session, incident_id: str, incident: Any) -> dict[str, Any]:
     """Runs the graph for one incident and persists its diagnosis."""
     repository = IncidentRepository(db)
@@ -125,11 +157,17 @@ def _analyse(db: Session, incident_id: str, incident: Any) -> dict[str, Any]:
     )
 
     # --- Phase 8: evaluate gates, execute, publish ---
+    # P8-4: the diagnosis is committed BEFORE healing runs, and healing gets
+    # its own transaction. A healing failure rolls back only its own work; it
+    # can no longer discard a diagnosis that was already stored.
+    db.commit()
     try:
         service_name = str(service.name) if service is not None else None
+        _link_deployment_outcome(db, incident, result)
         row = app.healing.service.evaluate_and_execute(
             db, incident=incident, service_name=service_name
         )
+        db.commit()
         # Log the outcome regardless; a broken healing check must not
         # mark the analysis failed, per Rule R-77.
         if row is not None:
@@ -141,6 +179,9 @@ def _analyse(db: Session, incident_id: str, incident: Any) -> dict[str, Any]:
                 success=row.success if row.success is not None else None,
             )
     except Exception as exc:  # noqa: BLE001 — healing never blocks analysis
+        # Only the healing transaction is discarded; the diagnosis above is
+        # already committed.
+        db.rollback()
         logger.error(
             "healing.evaluation_failed",
             incident_id=incident_id,

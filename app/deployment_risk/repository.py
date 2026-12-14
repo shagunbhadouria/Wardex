@@ -147,23 +147,39 @@ class DeploymentRepository:
         return deployment
 
     def link_incident_to_outcome(
-        self, *, service_id: UUID, detected_at, incident_id: UUID, outcome: str
+        self,
+        *,
+        service_id: UUID,
+        detected_at,
+        incident_id: UUID,
+        outcome: str,
+        deployment_id: Optional[str] = None,
     ) -> Optional[Deployment]:
-        """Phase 8 resolution logic: mark the likeliest recent deployment.
+        """Phase 8 resolution logic: mark the deployment a claim blames (P8-5).
 
-        Finds the most recent deployment for this service at or before
-        detected_at and records outcome + incident_id on it. Returns
-        None when there is no such deployment (honest no-op).
+        Only a deployment NAMED by a Guard-supported `recent_deployment`
+        claim is marked. The previous rule ("most recent deployment within
+        24 hours") tagged unrelated deployments as the cause of every
+        incident, which corrupted `author_incident_rate` with innocent
+        deploys. No named deployment means no write — an honest no-op.
         """
         from datetime import timedelta
 
-        start = detected_at - timedelta(hours=24)
-        rows = self.list_between(service_id, start, detected_at, limit=1)
-        if not rows:
+        if deployment_id is None:
             return None
-        deployment_id = rows[0].id
+        start = detected_at - timedelta(hours=24)
+        deployment = (
+            self.db.query(Deployment)
+            .filter(Deployment.id == deployment_id)
+            .filter(Deployment.service_id == service_id)
+            .filter(Deployment.deployed_at >= start)
+            .filter(Deployment.deployed_at <= detected_at)
+            .one_or_none()
+        )
+        if deployment is None:
+            return None
         return self.update_outcome(
-            deployment_id,  # type: ignore[arg-type]
+            deployment.id,  # type: ignore[arg-type]
             outcome=outcome,
             incident_id=incident_id,
         )

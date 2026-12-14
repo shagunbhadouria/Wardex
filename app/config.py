@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     # Safety Gates (Rule R-100)
     CONFIDENCE_GATE_THRESHOLD: float = 0.82
     MIN_HEALING_SUCCESSES: int = 3
+    # How long after an executed remediation the recovery check waits before
+    # it decides success (Blueprint 2.3: "service recovered within 15
+    # minutes"). Config, not a literal (R-38).
+    HEALING_RECOVERY_CHECK_SECONDS: int = 900
 
     # Alerts
     SLACK_WEBHOOK_URL: str = ""

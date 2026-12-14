@@ -26,6 +26,9 @@ celery = Celery(
         # worker would receive `run_incident_analysis` messages it has no
         # registered task for, and every incident would stay `open`.
         "app.incident_analysis.tasks",
+        # Phase 8: the 15-minute recovery verification that decides whether
+        # an executed remediation actually worked (P8-1).
+        "app.healing.tasks",
     ],
 )
 
