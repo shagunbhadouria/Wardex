@@ -20,6 +20,7 @@ from app.shared.logging import logger, setup_logging
 from app.shared.metrics import init_zero_counters
 from app.shared.middleware import RequestIdMiddleware, register_error_handlers
 from app.shared.rate_limit import limiter
+from app.shared.security_headers import add_security_headers
 from app.shared.types import ApiResponse, HealthStatus
 
 API_V1_PREFIX = "/api/v1"
@@ -61,6 +62,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(RequestIdMiddleware)
+    add_security_headers(app)
     register_error_handlers(app)
 
     # Versioned routers — Blueprint v2 Section 2.4: base URL is /api/v1/.
