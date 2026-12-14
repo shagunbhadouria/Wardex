@@ -1,11 +1,11 @@
-"""Read-only repository for the `remediations` table (Blueprint v2 2.3).
+"""Read-write repository for the `remediations` table (Blueprint v2 2.3).
 
 Phase 7 needs exactly one thing from this table: the list of remediation
 attempts attached to an incident, because GET /incidents/:id returns
 `{incident, remediations, llm_calls, similar_past[]}` in the locked
 contract (Section 2.4). Nothing here writes, and nothing gates anything —
 writing rows and the three-gate evaluation are Phase 8 scope (R-69), so
-this file deliberately contains only the read the contract requires.
+this file contains read methods for Phase 7 and write methods for Phase 8.
 
 Keeping the query in a repository (not inline in the incident service)
 preserves R-48's layering: healing owns its own table, so healing's
@@ -34,3 +34,45 @@ class RemediationRepository:
             .order_by(Remediation.executed_at.asc())
             .all()
         )
+
+    def create(
+        self,
+        incident_id: UUID,
+        action_type: str,
+        gate1_passed: bool,
+        gate2_passed: bool,
+        gate3_passed: bool,
+    ) -> Remediation:
+        """Write a new remediation attempt row (Phase 8 scope)."""
+        row = Remediation(
+            incident_id=incident_id,
+            action_type=action_type,
+            gate1_passed=gate1_passed,
+            gate2_passed=gate2_passed,
+            gate3_passed=gate3_passed,
+            executed=False,
+        )
+        self.db.add(row)
+        self.db.flush()
+        return row
+
+    def update_gates(
+        self,
+        row: Remediation,
+        *,
+        gate1_passed: bool | None = None,
+        gate2_passed: bool | None = None,
+        gate3_passed: bool | None = None,
+        success: bool | None = None,
+    ) -> Remediation:
+        """Update gate pass/fail status and success flag (Phase 8 three-gate)."""
+        if gate1_passed is not None:
+            row.gate1_passed = gate1_passed
+        if gate2_passed is not None:
+            row.gate2_passed = gate2_passed
+        if gate3_passed is not None:
+            row.gate3_passed = gate3_passed
+        if success is not None:
+            row.success = success
+        self.db.flush()
+        return row
