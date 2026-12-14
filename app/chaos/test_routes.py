@@ -4,7 +4,7 @@ SEC-002 resolved this phase: JWT + Admin role gating now sits in front
 of this route (Blueprint v2 Section 2.4: "JWT + Admin"). These tests
 verify the auth boundary — unauthenticated, non-admin, and admin
 callers — which is the actual security-relevant behavior; scenario
-injection logic itself (Phase 11) is still a stub.
+injection logic (Phase 11) runs in app.chaos.service.
 """
 
 from uuid import uuid4
@@ -50,7 +50,7 @@ def test_inject_chaos_rejects_non_admin_role() -> None:
     assert response.json()["error"]["code"] == "FORBIDDEN"
 
 
-def test_inject_chaos_returns_stub_response_for_admin() -> None:
+def test_inject_chaos_returns_response_for_admin() -> None:
     response = client.post(
         "/api/v1/chaos/inject",
         json={
@@ -89,6 +89,15 @@ def test_inject_chaos_rejects_invalid_service_id() -> None:
     response = client.post(
         "/api/v1/chaos/inject",
         json={"scenario": "x", "service_id": "not-a-uuid"},
+        headers=_admin_headers(),
+    )
+    assert response.status_code == 422
+
+
+def test_inject_chaos_rejects_unknown_scenario() -> None:
+    response = client.post(
+        "/api/v1/chaos/inject",
+        json={"scenario": "nonsense", "service_id": str(uuid4())},
         headers=_admin_headers(),
     )
     assert response.status_code == 422
