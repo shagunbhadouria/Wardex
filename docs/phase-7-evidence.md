@@ -6,8 +6,15 @@ Command:
 docker build --target test -t wardex-test .
 docker run --rm --network sentinelai-network -v "$PWD":/app -e DATABASE_URL=postgresql://postgres:postgres@postgres:5432/sentinelai -e REDIS_URL=redis://redis:6379/0 wardex-test pytest app/ --no-cov
 
-Result:
-269 passed, 11 warnings in 10.52s
+Result (latest run, after the P7-1..P7-5 work):
+
+    289 passed, 12 warnings in 44.42s
+
+Same run, lint exit codes from inside the test image:
+
+    flake8 app              exit 0
+    isort --check-only app  exit 0
+    mypy app                Success: no issues found in 133 source files, exit 0
 
 ## flake8
 
@@ -23,6 +30,29 @@ Exit code: 0 (no output)
 
 Command: mypy app
 Result: Success: no issues found in 133 source files
+
+## P7-2 mutation checks (Correlation Guard rules)
+
+Both mutations were applied to `app/incident_analysis/guard.py`, each ran
+`test_guard.py`, then the file was restored from a backup and re-run.
+
+### Mutation A — `supported = best >= threshold_pct` → `supported = True`
+
+    1 failed, 21 passed, 2 warnings in 0.10s
+    FAILED test_guard.py::test_deviation_below_threshold_is_rejected
+
+Restored:
+
+    22 passed, 2 warnings in 0.08s
+
+### Mutation B — `>=` → `>` at the threshold (boundary)
+
+    1 failed, 21 passed, 2 warnings in 0.10s
+    FAILED test_guard.py::test_deviation_exactly_at_threshold_is_accepted
+
+Restored:
+
+    22 passed, 2 warnings in 0.09s
 
 ## R-66 mutation check (Correlation Guard)
 
@@ -71,9 +101,25 @@ Restored with `git checkout -- app/incident_analysis/llm_client.py`; rerun:
     app/shared/seed.py        4   4    0%   19-30
     TOTAL                  2444 225   91%
 
-## 10-run Guard rejection (test_guard.py)
+## 10 scripted LLM outputs through the Guard (P7-3)
 
-app/incident_analysis/test_guard.py ....... 7 passed, 1 warning
+Ten different outputs (valid, no evidence, invented id, no metric,
+invented deployment, past-incident mismatch, drop cited as increase,
+partial support) run through `apply_guard`, with the count and reasons
+measured. Command:
+
+    pytest app/incident_analysis/test_guard.py::test_ten_scripted_outputs_report_rejection_rate -s
+
+Output:
+
+    rejections: 8 over 10 runs; reasons=['insufficient_deviation',
+      'no_evidence_cited', 'no_matching_past_incident',
+      'unknown_claim_target', 'unknown_evidence_id']
+    1 passed, 1 warning in 0.09s
+
+Measured rejection rate on this script: 8 of 10 runs produced at least one
+rejection, with five distinct reasons. Blueprint §1.5 asks for a
+measurement, not a target.
 
 ## Timed mocked pipeline (test_graph.py)
 
@@ -96,6 +142,28 @@ no image build and no deploy were triggered by this branch.
 
 Earlier commits on the same branch: 4 failed, then 2 successes after
 the secrets-baseline and `.env` fixes.
+
+## P7-1 — evidence id mismatch (2026-12-15, branch `feature/phase-7-fix-2`)
+
+Found while reading the code for the Phase 8 review item P8-7. Real
+citable ids were built as `metric: 1` (space after the colon), but the
+analysis prompt's sample answer tells the model to cite `metric:1`, and
+the graph/guard test fixtures already used `metric:1`. Any model that
+copied the sample had every claim rejected as `UNKNOWN_EVIDENCE_ID`, so
+confidence fell to 0.0 and Gate 1 could never pass.
+
+Fix: ids are now `kind:value` with no space, for metrics, deployments,
+past incidents and the `baseline:<metric>` pseudo-ids.
+
+Container check, same command as above:
+
+    flake8 app            exit 0
+    isort --check-only app exit 0
+    mypy app              Success: no issues found in 133 source files
+    pytest app/           273 passed, 11 warnings in 56.19s
+
+New tests: `test_prompt_sample_evidence_id_resolves_against_real_bundle`
+and `test_evidence_ids_use_kind_colon_value`.
 
 ## LLM-001 / LLM-002 fixes (2026-12-15)
 
@@ -192,4 +260,3 @@ Earlier failed runs (kept for honesty): guard-model ids gave HTTP 500 CUDA
 errors; a reasoning model spent the whole 900-token budget on hidden
 reasoning and truncated the JSON. Both were wrong model choices in the
 local `.env`, not code faults.
-"""
