@@ -43,6 +43,11 @@ phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
 | AUTH-001 | Google OAuth exchange never run against real Google endpoints | Open |
 | AUTH-002 | Single shared `METRICS_API_KEY`, not per-service keys | Open |
 | TYPE-001/002 | SQLAlchemy `Column[T]` typing false positives (mypy override list in `pyproject.toml`) | Open |
+| DB-006 | `conftest.py` `SAWarning: transaction already deassociated from connection` on rollback (documented in `conftest.py`) | Open, benign |
+| COV-001 | `app/shared/logging.py` at 62% coverage (lines 11–19) | Open |
+| COV-002 | `app/shared/middleware.py` at 82% coverage (lines 90–104, 148–163) | Open |
+| COV-003 | `app/shared/seed.py` at 0% coverage (lines 19–30); only run by `make seed` | Open |
+| ML-003 | `author_incident_rate` returns 0.0 for every author until Phase 8 writes `Deployment.outcome` | Open, resolved in Phase 8 |
 
 Not yet verified on a developer machine (could not be run in the build
 environment): `docker compose up` with real containers, and a run of the
@@ -98,8 +103,13 @@ Not merged. Shagun reviews and merges; nothing on `main` changed.
 - Real-LLM smoke run (`make smoke-incident`) not run here — it needs a
   real `LLM_API_KEY` on Shagun's machine.
 
-**EVIDENCE:** `docs/phase-7-evidence.md` (raw command output, CI run
-49265443793, mutation check).
+**EVIDENCE:** `docs/phase-7-evidence.md` (raw command output, CI runs,
+mutation check).
+
+**COVERAGE (CI run 49396071152, test files excluded from the report):**
+`2444 stmts, 225 miss, 91%` total. The earlier "99%" figure counted
+the test files themselves. New debt rows COV-001, COV-002, COV-003
+for the three lowest source files.
 
 **BLUEPRINT DEVIATIONS:** the two provider rows in the Decision Log
 above; no schema, API-shape, or phase-scope changes.
