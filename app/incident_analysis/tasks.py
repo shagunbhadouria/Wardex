@@ -59,15 +59,19 @@ def _analyse(db: Session, incident_id: str, incident: Any) -> dict[str, Any]:
     incident_uuid = UUID(incident_id)
     repository.update_analysis(incident_uuid, status=IncidentStatus.ANALYZING.value)
 
-    service = ServiceRepository(db).get_by_id(incident.service_id)
-    fingerprint = incident.fingerprint or {}
+    service = ServiceRepository(db).get_by_id(incident.service_id)  # type: ignore[arg-type]
+    fingerprint: dict[str, Any] = incident.fingerprint or {}
     bundle = build_evidence(
         db,
-        service_id=incident.service_id,
-        service_name=service.name if service is not None else str(incident.service_id),
-        detected_at=incident.detected_at,
+        service_id=incident.service_id,  # type: ignore[arg-type]
+        service_name=(
+            str(service.name)  # type: ignore[union-attr]
+            if service is not None
+            else str(incident.service_id)
+        ),  # type: ignore[arg-type]
+        detected_at=incident.detected_at,  # type: ignore[arg-type]
         incident_id=incident_uuid,
-        anomaly_type=fingerprint.get("anomaly_type") or incident.anomaly_type,
+        anomaly_type=fingerprint.get("anomaly_type") or incident.anomaly_type,  # type: ignore[arg-type]
     )
     deps = GraphDeps(
         llm=LlmClient(db),

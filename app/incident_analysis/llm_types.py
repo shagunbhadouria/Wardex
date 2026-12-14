@@ -89,4 +89,4 @@ def retry_delay_seconds(exc: Exception, attempt: int) -> float:
             return min(float(exc.retry_after), MAX_RETRY_AFTER_SECONDS)
         except ValueError:
             pass
-    return settings.LLM_RETRY_BASE_DELAY_SECONDS * (2**attempt)
+    return float(settings.LLM_RETRY_BASE_DELAY_SECONDS * (2**attempt))

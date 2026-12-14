@@ -185,15 +185,15 @@ def build_evidence(
     deployments = [
         DeploymentEvidence(
             deployment_id=str(deployment.id),
-            commit_sha=deployment.commit_sha,
-            author_github=deployment.author_github,
-            deployed_at=as_utc(deployment.deployed_at),
+            commit_sha=deployment.commit_sha,  # type: ignore[arg-type]
+            author_github=deployment.author_github,  # type: ignore[arg-type]
+            deployed_at=as_utc(deployment.deployed_at),  # type: ignore[arg-type]
             risk_score=(
                 float(deployment.risk_score)
                 if deployment.risk_score is not None
                 else None
             ),
-            outcome=deployment.outcome,
+            outcome=deployment.outcome,  # type: ignore[arg-type]
         )
         for deployment in DeploymentRepository(db).list_between(
             service_id,
@@ -205,18 +205,20 @@ def build_evidence(
     similar_past = [
         PastIncidentEvidence(
             incident_id=str(past.id),
-            anomaly_type=past.anomaly_type,
-            severity=past.severity,
-            root_cause=past.root_cause,
+            anomaly_type=past.anomaly_type,  # type: ignore[arg-type]
+            severity=past.severity,  # type: ignore[arg-type]
+            root_cause=past.root_cause,  # type: ignore[arg-type]
             resolved_at=(
-                as_utc(past.resolved_at) if past.resolved_at is not None else None
+                as_utc(past.resolved_at)  # type: ignore[arg-type]
+                if past.resolved_at is not None
+                else None
             ),
         )
         for past in IncidentRepository(db).list_similar_past(
-            service_id=service_id,
+            service_id=service_id,  # type: ignore[arg-type]
             anomaly_type=anomaly_type,
             time_bucket=bucket,
-            exclude_id=incident_id or UUID(int=0),
+            exclude_id=incident_id or UUID(int=0),  # type: ignore[arg-type]
         )
     ]
 

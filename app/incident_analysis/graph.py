@@ -34,7 +34,13 @@ from app.incident_analysis.analysis_schemas import (
     AnalysisResult,
     CoordinatorOutput,
 )
-from app.incident_analysis.enums import AnalysisSource, AnalysisStage, IncidentStatus
+from app.incident_analysis.enums import (
+    AnalysisSource,
+    AnalysisStage,
+    AnomalyType,
+    IncidentStatus,
+    Severity,
+)
 from app.incident_analysis.evidence import EvidenceBundle, top_metric_for
 from app.incident_analysis.evidence_builder import classify_anomaly, classify_severity
 from app.incident_analysis.graph_state import AnalysisState, GraphDeps
@@ -86,8 +92,8 @@ def deterministic_classification(bundle: EvidenceBundle) -> CoordinatorOutput:
     anomaly_type, _top_metric = classify_anomaly(latest, threshold_pct)
     _metric, deviation_pct = top_metric_for(latest)
     return CoordinatorOutput(
-        anomaly_type=anomaly_type,
-        severity=classify_severity(latest, deviation_pct),
+        anomaly_type=AnomalyType(anomaly_type),
+        severity=Severity(classify_severity(latest, deviation_pct)),
     )
 
 

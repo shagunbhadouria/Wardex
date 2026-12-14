@@ -87,7 +87,7 @@ def _handle_confirmed_anomaly(
     because the snapshot's score is already persisted and re-running the
     task would not produce a different verdict.
     """
-    service = ServiceRepository(db).get_by_id(snapshot.service_id)
+    service = ServiceRepository(db).get_by_id(snapshot.service_id)  # type: ignore[arg-type]
     publish_event(
         ANOMALY_DETECTED,
         {

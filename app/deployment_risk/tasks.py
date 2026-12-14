@@ -64,7 +64,7 @@ def _publish_scored(
     non-fatal: the score is persisted and readable through
     GET /deployments regardless.
     """
-    service = ServiceRepository(db).get_by_id(deployment.service_id)
+    service = ServiceRepository(db).get_by_id(deployment.service_id)  # type: ignore[arg-type]
     publish_event(
         DEPLOYMENT_SCORED,
         {

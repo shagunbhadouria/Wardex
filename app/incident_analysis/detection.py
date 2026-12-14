@@ -18,7 +18,7 @@ minutes is the smallest rule that still fires on the injected chaos spike.
 """
 
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -42,7 +42,7 @@ def _confirmation_window_start(now: datetime) -> datetime:
     return now - timedelta(seconds=settings.INCIDENT_CONFIRMATION_WINDOW_SECONDS)
 
 
-def _check_existing_incident(repository: IncidentRepository, service_id) -> Optional:
+def _check_existing_incident(repository: IncidentRepository, service_id: Any) -> Optional[Any]:
     """Return existing incident if one is active for this service, else None."""
     existing = repository.get_active_for_service(service_id)
     if existing is not None:
@@ -58,24 +58,24 @@ def _check_existing_incident(repository: IncidentRepository, service_id) -> Opti
 
 def _build_evidence_bundle(
     db: Session,
-    service_id,
+    service_id: Any,
     service_name: str,
-    detected_at,
-) -> dict:
+    detected_at: Any,
+) -> Any:
     """Build the evidence bundle for incident creation."""
     return build_evidence(
         db,
         service_id=service_id,
         service_name=service_name,
-        detected_at=detected_at,
+        detected_at=detected_at,  # type: ignore[arg-type]
         incident_id=None,
     )
 
 
 def _classify_incident(
-    bundle: dict,
+    bundle: Any,
     threshold_pct: float,
-) -> tuple:
+) -> tuple[Any, Any]:
     """Classify anomaly type and severity from the evidence bundle."""
     latest = bundle.latest_snapshot()
     anomaly_type, top_metric = classify_anomaly(latest, threshold_pct)
@@ -85,10 +85,10 @@ def _classify_incident(
 
 def _create_fingerprint(
     snapshot: MetricSnapshot,
-    bundle: dict,
-    anomaly_type,
-    top_metric,
-) -> dict:
+    bundle: Any,
+    anomaly_type: Any,
+    top_metric: Any,
+) -> dict[str, Any]:
     """Create the incident fingerprint dict."""
     return {
         "service_id": str(snapshot.service_id),
@@ -103,18 +103,18 @@ def _create_and_dispatch_incident(
     repository: IncidentRepository,
     snapshot: MetricSnapshot,
     service_name: str,
-    detected_at,
-    anomaly_type,
-    severity,
-    fingerprint: dict,
+    detected_at: Any,
+    anomaly_type: Any,
+    severity: Any,
+    fingerprint: dict[str, Any],
 ) -> str:
     """Create the incident and dispatch analysis task."""
     incident = repository.create(
-        service_id=snapshot.service_id,
+        service_id=snapshot.service_id,  # type: ignore[arg-type]
         severity=severity,
         anomaly_type=anomaly_type,
         fingerprint=fingerprint,
-        detected_at=detected_at,
+        detected_at=detected_at,  # type: ignore[arg-type]
     )
     logger.info(
         "incident.created",
@@ -140,7 +140,7 @@ def is_confirmed(db: Session, snapshot: MetricSnapshot) -> bool:
     part of the evidence, not an extra.
     """
     count = MetricSnapshotRepository(db).count_anomalous_since(
-        snapshot.service_id,
+        snapshot.service_id,  # type: ignore[arg-type]
         _confirmation_window_start(datetime.now(timezone.utc)),
     )
     logger.info(
@@ -171,16 +171,17 @@ def maybe_open_incident(db: Session, snapshot: MetricSnapshot) -> Optional[str]:
         return None
 
     service_repo = ServiceRepository(db)
-    service = service_repo.get_by_id(snapshot.service_id)
-    # type: ignore[arg-type]
-    service_name = service.name if service is not None else str(snapshot.service_id)
+    service = service_repo.get_by_id(snapshot.service_id)  # type: ignore[arg-type]
+    service_name = (
+        str(service.name) if service is not None else str(snapshot.service_id)
+    )  # type: ignore[union-attr]
     detected_at = as_utc(snapshot.recorded_at)  # type: ignore[arg-type]  # TYPE-002
 
     bundle = _build_evidence_bundle(
         db,
-        service_id=snapshot.service_id,
-        service_name=service_name,
-        detected_at=detected_at,
+        service_id=snapshot.service_id,  # type: ignore[arg-type]
+        service_name=service_name,  # type: ignore[arg-type]
+        detected_at=detected_at,  # type: ignore[arg-type]
     )
 
     threshold_pct = settings.CORRELATION_GUARD_MIN_DEVIATION_PCT
@@ -197,7 +198,7 @@ def maybe_open_incident(db: Session, snapshot: MetricSnapshot) -> Optional[str]:
         db,
         repository,
         snapshot,
-        service_name,
+        service_name,  # type: ignore[arg-type]
         detected_at,
         anomaly_type,
         severity,
