@@ -99,7 +99,60 @@ the secrets-baseline and `.env` fixes.
 
 ## Real LLM smoke run
 
-Not run by Freebuff: requires Shagun's local LLM_API_KEY.
-Script: make smoke-incident (scripts/smoke_incident_analysis.py).
-Secrets must be redacted in any pasted output.
+Run by Shagun on 2026-12-15 (his local LLM_API_KEY, NVIDIA endpoint).
+Model ids verified against `GET {LLM_BASE_URL}/models` by the script itself.
+Raw output, token and key values removed:
+
+    Probing https://integrate.api.nvidia.com/v1/models ...
+      33 models available
+      fast=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+      smart=minimaxai/minimax-m3.1-flash OK
+    service created: smoke-13a5521a (e394653e-...)
+    posted 20 metric snapshots (15 baseline + 5 anomalous)
+
+    incident reached a terminal status in 18.5s
+    (detected -> diagnosed; includes ~3.2s of deliberate metric spacing)
+
+    === INCIDENT ===
+      status: diagnosed
+      severity: critical
+      anomaly_type: mixed
+      root_cause: Unidentified resource exhaustion and service degradation:
+        CPU, memory, error rate, and API latency all spiked sharply in the
+        final two snapshots, with no deployment or matching past incident
+        supplied to establish a trigger.
+      confidence_score: 0.98
+      remediation_action: container_restart
+
+    === CLAIMS ===
+      rejected_claims: 0
+
+    === LLM CALLS (2) ===
+      stage=coordinator model=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+        latency=4372ms ok=True
+      stage=analyzing   model=minimaxai/minimax-m3.1-flash
+        latency=5338ms ok=True
+      total LLM latency: 9710ms
+      slowest call: 5338ms
+
+18.5s detected-to-diagnosed, under the 60s target. Two real LLM calls, no
+fallback, zero rejected claims on this run (the Guard accepted claims that
+cleared the 25% deviation threshold against a real baseline).
+
+### Three script bugs found by the real run (fixed on this branch)
+
+1. `create_service` read `data["service"]["id"]`; `POST /services` returns
+   `ApiResponse[ServiceResponse]`, so the id is `data["id"]`.
+2. The dashboard WebSocket URL kept the `http://` scheme; `websockets`
+   rejects it and needs `ws://`. Added `to_ws_url()`.
+3. The metric post sent 3 normal readings before 5 anomalous ones. The
+   evidence builder keeps the last 10 snapshots as "recent" and builds the
+   baseline from the rest, so a new service had an empty baseline: every
+   deviation computed to +0.00% and the Guard rejected all 4 claims with
+   `insufficient_deviation`. Now the script posts 15 normal + 5 anomalous.
+
+Earlier failed runs (kept for honesty): guard-model ids gave HTTP 500 CUDA
+errors; a reasoning model spent the whole 900-token budget on hidden
+reasoning and truncated the JSON. Both were wrong model choices in the
+local `.env`, not code faults.
 """

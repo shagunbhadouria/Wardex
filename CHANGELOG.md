@@ -48,6 +48,8 @@ phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
 | COV-002 | `app/shared/middleware.py` at 82% coverage (lines 90–104, 148–163) | Open |
 | COV-003 | `app/shared/seed.py` at 0% coverage (lines 19–30); only run by `make seed` | Open |
 | ML-003 | `author_incident_rate` returns 0.0 for every author until Phase 8 writes `Deployment.outcome` | Open, resolved in Phase 8 |
+| LLM-001 | `MAX_COMPLETION_TOKENS` is a fixed 900. Reasoning models spend part of it on hidden `reasoning_content`, so the JSON can be cut off and the incident falls back to rule-based | Open |
+| LLM-002 | A service with fewer than ~13 snapshots has an empty baseline (the last 10 are "recent"), so every metric deviation is +0.00% and the Guard rejects all claims | Open |
 
 Not yet verified on a developer machine (could not be run in the build
 environment): `docker compose up` with real containers, and a run of the
@@ -96,8 +98,14 @@ Not merged. Shagun reviews and merges; nothing on `main` changed.
   `docs/decisions-pending.md`.
 - **D4** No `dev` branch created; stacked `feature/phase-N-*` branches
   are used instead.
-- Real-LLM smoke run (`make smoke-incident`) not run here — it needs a
-  real `LLM_API_KEY` on Shagun's machine.
+- Real-LLM smoke run (`make smoke-incident`) **passed** on 2026-12-15
+  with a real key: 20 snapshots (15 baseline + 5 anomalous), two real
+  LLM calls, no fallback, `status=diagnosed`, `confidence=0.98`,
+  `rejected_claims=0`, detected-to-diagnosed in 18.5s (target 60s).
+  Raw output in `docs/phase-7-evidence.md`.
+- The smoke run found three real script bugs: wrong response path on
+  `POST /services`, an `http://` URL passed to the WebSocket client, and
+  too few baseline readings (3) for a new service. All three fixed.
 - **R-66 mutation check done** in the container: breaking the Guard
   made 5 Guard tests fail (5 failed, 2 passed); breaking the fallback
   order made 1 test fail (1 failed, 2 passed). Both files restored;
