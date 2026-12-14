@@ -49,6 +49,8 @@ class DeploymentRepository:
     ) -> Deployment:
         """Persists a new deployment row at webhook-receipt time.
 
+        TECH DEBT: ML-001 — lines_changed stored here is an estimate
+        (files_changed * LINES_PER_FILE_ESTIMATE), not a real diff stat.
         Feature columns are optional here (nullable on the model,
         Blueprint 2.3) since a row can legitimately exist between
         webhook receipt and XGBoost scoring — the async task fills
@@ -129,6 +131,11 @@ class DeploymentRepository:
         """Computes the author_incident_rate feature (Blueprint 2.3
         Feature 6: "computed from author's deploy history") from this
         author's own past deployments: incidents / total deployments,
+
+        TECH DEBT: ML-003 — this rate is 0.0 for every author today because
+        nothing writes Deployment.outcome (resolved in Phase 8), so the
+        numerator (incidents) is always 0. Tracked here, not silently.
+
         excluding the deployment currently being scored (it hasn't
         happened yet at scoring time).
 
