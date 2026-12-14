@@ -35,8 +35,8 @@ def test_llm_call_log_row_per_attempt(db_session: Session) -> None:
 
     old_key = cfg.settings.LLM_API_KEY
     old_base = cfg.settings.LLM_BASE_URL
-    cfg.settings.LLM_API_KEY = "real-key"
-    cfg.settings.LLM_BASE_URL = "https://example.com/v1"
+    cfg.settings.LLM_API_KEY = "real-key"  # pragma: allowlist secret
+    cfg.settings.LLM_BASE_URL = "https://example.com/v1"  # pragma: allowlist secret
     cfg.settings.LLM_MAX_RETRIES = 0
     try:
         with pytest.raises(Exception):

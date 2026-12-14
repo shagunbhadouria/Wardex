@@ -100,7 +100,7 @@ def make_deployment(
     return DeploymentEvidence(
         deployment_id=deployment_id,
         commit_sha="abc123def456",
-        author_github="dev-arjun",
+        author_github="dev-arjun"  # pragma: allowlist secret,
         deployed_at=deployed_at or (NOW - timedelta(minutes=10)),
         risk_score=71.5,
         outcome=None,
