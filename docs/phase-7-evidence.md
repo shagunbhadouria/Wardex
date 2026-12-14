@@ -39,6 +39,23 @@ app/incident_analysis/test_guard.py ....... 7 passed, 1 warning
 slowest: test_timeout_path_returns_rule_based 1.01s; test_coordinator_to_guard_transitions 0.01s
 All 5 graph tests passed; mocked pipeline well under 60s target.
 
+## GitHub Actions CI (push to `feature/phase-7-fix`)
+
+Run: 49265443793, commit 719e710, workflow "SentinelAI CI/CD Pipeline",
+conclusion: success, 1m54s.
+Raw lines from Stage 1:
+
+    Success: no issues found in 133 source files
+    269 passed, 11 warnings in 14.90s
+
+Stage 1 steps that ran and passed: flake8, isort --check-only, mypy,
+alembic upgrade head, pytest with coverage, detect-secrets-hook.
+Stages 2 and 3 did not run (`if: github.ref == 'refs/heads/main'`) —
+no image build and no deploy were triggered by this branch.
+
+Earlier commits on the same branch: 4 failed, then 2 successes after
+the secrets-baseline and `.env` fixes.
+
 ## Real LLM smoke run
 
 Not run by Freebuff: requires Shagun's local LLM_API_KEY.
