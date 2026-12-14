@@ -36,6 +36,7 @@ from app.ingestion.repository import MetricSnapshotRepository
 from app.services.repository import ServiceRepository
 from app.shared.celery_retry import dispatch_task
 from app.shared.logging import logger
+from app.shared.metrics import record_incident
 
 
 def _confirmation_window_start(now: datetime) -> datetime:
@@ -118,6 +119,10 @@ def _create_and_dispatch_incident(
         fingerprint=fingerprint,
         detected_at=detected_at,  # type: ignore[arg-type]
     )
+    try:
+        record_incident("open", str(severity))
+    except Exception:  # noqa: BLE001 - metrics never block incident creation
+        pass
     logger.info(
         "incident.created",
         incident_id=str(incident.id),
