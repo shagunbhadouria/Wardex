@@ -26,9 +26,50 @@ Result: Success: no issues found in 133 source files
 
 ## R-66 mutation check (Correlation Guard)
 
-Mutation: check_claim() made to return None for every claim.
-Result: 5 failed, 2 passed (test_guard.py).
-Restored guard.py from backup; rerun: 7 passed.
+Command (container, test image, sentinelai-network):
+docker run --rm --network sentinelai-network -v "$PWD":/app -e DATABASE_URL=... -e REDIS_URL=... wardex-test pytest -o addopts="" -q --no-cov -p no:cacheprovider <file>
+
+Baseline (test_guard.py + test_llm_client.py):
+
+    10 passed, 1 warning in 0.20s
+
+### Mutation 1 — Correlation Guard
+Changed `check_claim()` to `return None` as its first statement
+(accepts every claim). Raw:
+
+    5 failed, 2 passed, 1 warning in 0.08s
+
+Failed tests (from the same run, -q -ra):
+
+    FAILED test_guard.py::test_guard_rejects_uncorroborated_claim
+    FAILED test_guard.py::test_guard_rejects_claim_citing_nonexistent_evidence
+    FAILED test_guard.py::test_guard_handles_empty_evidence
+    FAILED test_guard.py::test_guard_check_claim_unknown_metric_returns_none_deviation
+    FAILED test_guard.py::test_guard_ten_scripted_outputs_rejects_at_least_one
+
+Restored with `git checkout -- app/incident_analysis/guard.py`; rerun:
+
+    7 passed, 1 warning in 0.05s
+
+### Mutation 2 — fallback order
+Changed `LlmClient.providers()` to return the chain reversed
+(Ollama first, primary second). Raw:
+
+    FAILED test_llm_client.py::test_providers_order_primary_then_ollama
+    1 failed, 2 passed, 1 warning in 0.19s
+
+Restored with `git checkout -- app/incident_analysis/llm_client.py`; rerun:
+
+    3 passed, 1 warning in 0.14s
+
+`git status --short` after both restores: empty.
+
+## Real coverage (CI run 49396071152, test files omitted)
+
+    app/shared/logging.py     8   3   62%   11-19
+    app/shared/middleware.py 49   9   82%   90-104, 148-163
+    app/shared/seed.py        4   4    0%   19-30
+    TOTAL                  2444 225   91%
 
 ## 10-run Guard rejection (test_guard.py)
 

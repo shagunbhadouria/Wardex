@@ -89,19 +89,19 @@ Not merged. Shagun reviews and merges; nothing on `main` changed.
 - Correlation Guard evidence is checked against the evidence bundle
   built for that incident, not against the LLM's own output.
 
-**OPEN BLOCKERS (need Shagun's answer before Phase 8):**
-- **D3** The locked 12-phase list has no frontend/WebSocket phase,
-  yet §2.4 defines WebSocket events. `app/realtime/*` and
-  `app/shared/events.py` were to be parked, but `main.py`,
-  `ingestion/tasks.py`, `deployment_risk/tasks.py`,
-  `incident_analysis/tasks.py` and `graph_state.py` import them, so
-  removing them breaks the pipeline. They are retained pending D3.
-  `app/healing/repository.py` (Phase 8 scope) is imported by
-  `incident_analysis/service.py` for the Gate 3 count.
+**OPEN ITEMS (before Phase 8):**
+- **D3 — answered: keep the broadcast.** `app/realtime/*` and
+  `app/shared/events.py` stay on the Phase 7 branch for good. No
+  frontend UI is built. See Blueprint §7.2 D3 row and
+  `docs/decisions-pending.md`.
 - **D4** No `dev` branch created; stacked `feature/phase-N-*` branches
   are used instead.
 - Real-LLM smoke run (`make smoke-incident`) not run here — it needs a
   real `LLM_API_KEY` on Shagun's machine.
+- **R-66 mutation check done** in the container: breaking the Guard
+  made 5 Guard tests fail (5 failed, 2 passed); breaking the fallback
+  order made 1 test fail (1 failed, 2 passed). Both files restored;
+  raw output in `docs/phase-7-evidence.md`.
 
 **EVIDENCE:** `docs/phase-7-evidence.md` (raw command output, CI runs,
 mutation check).
