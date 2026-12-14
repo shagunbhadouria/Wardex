@@ -8,12 +8,12 @@
 
 ## 🌟 Key Features
 
-- **Real-Time Metric Anomaly Detection**: Unsupervised point anomaly detection using **Isolation Forest** with adaptive baselines refitted on real metrics.
-- **Pre-Deployment Risk Scoring**: Real-time 0–100 risk scoring with **XGBoost** on 6 high-signal deployment features via GitHub webhooks (< 800ms).
-- **Deterministic Correlation Guard**: Safety engine that validates every LLM causal claim against actual metric and log evidence before surfacing it to humans.
-- **3-Node LangGraph Incident Pipeline**: Focused state graph (Coordinator $\rightarrow$ Analysis Agent $\rightarrow$ Correlation Guard) delivering validated RCA in < 60s.
-- **3-Gate Self-Healing Safety System**: Autonomous actions bounded by Confidence ($>0.82$), Risk Class (`LOW`/`MED`, never `HIGH`), and Historical Success Count ($\ge 3$).
-- **Integrated Observability**: Prometheus metrics + Grafana dashboard for service health and LLM call latency tracking.
+- **Real-Time Metric Anomaly Detection** (Built, Phase 6): Unsupervised point anomaly detection using **Isolation Forest** with adaptive baselines refitted on real metrics.
+- **Pre-Deployment Risk Scoring** (Built, Phase 6): Real-time 0–100 risk scoring with **XGBoost** on 6 high-signal deployment features via GitHub webhooks (< 800ms).
+- **Deterministic Correlation Guard** (Built, Phase 7): Safety engine that validates every LLM causal claim against actual metric and log evidence before surfacing it to humans.
+- **3-Node LangGraph Incident Pipeline** (Built, Phase 7): Focused state graph (Coordinator $\rightarrow$ Analysis Agent $\rightarrow$ Correlation Guard) delivering validated RCA in < 60s.
+- **3-Gate Self-Healing Safety System** (Planned, Phase 8): Autonomous actions bounded by Confidence ($>0.82$), Risk Class (`LOW`/`MED`, never `HIGH`), and Historical Success Count ($\ge 3$).
+- **Integrated Observability** (Planned, Phase 9): Prometheus metrics + Grafana dashboard for service health and LLM call latency tracking.
 
 ---
 
@@ -34,7 +34,7 @@ SentinelAI is built as a **Modular Monolith** with an asynchronous background wo
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Docker + Docker Compose)
 - Git
 - Python 3.11+ (for local development)
-- [Groq API Key](https://console.groq.com) (Free tier; only needed from Phase 7, incident analysis)
+- LLM API Key (NVIDIA OpenAI-compatible API by default; only needed from Phase 7, incident analysis)
 
 ### 2. Clone & Configure Environment
 ```bash
@@ -43,7 +43,7 @@ cd Wardex
 
 cp .env.example .env
 # Edit .env: set METRICS_API_KEY and GITHUB_WEBHOOK_SECRET, and
-# JWT_PRIVATE_KEY / JWT_PUBLIC_KEY. GROQ_API_KEY is only needed from Phase 7.
+# JWT_PRIVATE_KEY / JWT_PUBLIC_KEY. LLM_API_KEY is only needed from Phase 7.
 ```
 
 ### 3. Train the Models (once)
@@ -130,7 +130,7 @@ make format
 > `Wardex-Blueprint-v2.md` Section 4.2 for the full phase order.
 
 ```
-sentinelai/
+./
 ├── app/
 │   ├── main.py                     # FastAPI application factory, 13 routes, auth + rate limiting wired
 │   ├── config.py                   # Pydantic settings & env validation (fail-fast in production)
