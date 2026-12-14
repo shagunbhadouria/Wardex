@@ -31,7 +31,11 @@ from app.incident_analysis.enums import (
     RejectionReason,
     Severity,
 )
-from app.incident_analysis.evidence import EvidenceBundle
+from app.incident_analysis.evidence import (
+    EVIDENCE_ID_SEPARATOR,
+    METRIC_EVIDENCE_KIND,
+    EvidenceBundle,
+)
 
 #: Root cause text used when nothing survives validation. Replacing the
 #: model's narrative is deliberate: showing an LLM's confident cause with
@@ -76,7 +80,9 @@ def _metric_claim_rejection(
     cited = [
         bundle.snapshot_by_id(evidence_id)
         for evidence_id in claim.evidence_ids
-        if evidence_id.startswith("metric:")
+        if evidence_id.startswith(
+            METRIC_EVIDENCE_KIND + EVIDENCE_ID_SEPARATOR
+        )
     ]
     snapshots = [snapshot for snapshot in cited if snapshot is not None]
     if not snapshots:
@@ -226,6 +232,7 @@ def apply_guard(
             claims=[],
             rejected_claims=rejected,
             source=source,
+            narrative_unverified=True,
         )
 
     return AnalysisResult(
@@ -237,4 +244,6 @@ def apply_guard(
         claims=supported,
         rejected_claims=rejected,
         source=source,
+        # D5: a supported claim validates the claim, never this sentence.
+        narrative_unverified=True,
     )

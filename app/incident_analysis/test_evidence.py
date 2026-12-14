@@ -89,6 +89,79 @@ def test_build_evidence_window_boundaries(db_session: Session) -> None:
     assert len(bundle.snapshots) >= 1 or bundle.snapshots == []
 
 
+def test_prompt_sample_claim_survives_the_guard_on_a_built_bundle(
+    db_session: Session,
+) -> None:
+    """P7-1 acceptance: prompt-shaped answer + real built bundle = supported.
+
+    The JSON below uses exactly the claim shape and id format that
+    `prompts.analysis_messages` shows the model (`metric:<n>`,
+    `baseline:<metric>`), and the bundle comes from `build_evidence` over
+    real rows — not from a hand-written fixture.
+    """
+    import json
+
+    from app.incident_analysis.analysis_schemas import AnalysisOutput
+    from app.incident_analysis.guard import apply_guard
+    from app.ingestion.repository import MetricSnapshotRepository
+
+    svc = ServiceRepository(db_session).create(
+        name=f"ev-prompt-{uuid4()}", environment="production"
+    )
+    repo = MetricSnapshotRepository(db_session)
+    created = []
+    for cpu in (10.0, 11.0, 12.0, 95.0, 98.0):
+        created.append(
+            repo.create(
+                service_id=svc.id,
+                cpu_percent=cpu,
+                memory_percent=40.0,
+                error_rate=0.01,
+                api_latency_ms=100.0,
+            )
+        )
+    for row in created[-2:]:
+        repo.update_anomaly_result(row.id, anomaly_score=-0.5, is_anomalous=True)
+    db_session.flush()
+
+    bundle = build_evidence(
+        db_session,
+        service_id=svc.id,
+        service_name=svc.name,
+        detected_at=datetime.now(timezone.utc) + timedelta(minutes=1),
+    )
+    # Cite the reading that actually deviates: every snapshot is stored
+    # within the same second, so latest_snapshot() is not guaranteed to be
+    # the spike.
+    biggest = max(
+        bundle.snapshots, key=lambda s: s.deviations_pct["cpu_percent"]
+    )
+    snapshot_id = biggest.snapshot_id
+    payload = {
+        "root_cause": "CPU saturation after sustained load",
+        "confidence": 0.85,
+        "recommended_action": "container_restart",
+        "claims": [
+            {
+                "claim_type": "metric_spike",
+                "statement": "CPU rose sharply versus baseline",
+                "evidence_ids": [f"metric:{snapshot_id}", "baseline:cpu_percent"],
+                "metric": "cpu_percent",
+                "direction": "increase",
+                "deployment_id": None,
+                "incident_id": None,
+            }
+        ],
+    }
+    output = AnalysisOutput.model_validate(json.loads(json.dumps(payload)))
+    result = apply_guard(
+        bundle, output, anomaly_type="cpu_spike", severity="high"
+    )
+    assert len(result.claims) == 1
+    assert result.rejected_claims == []
+    assert result.confidence > 0.0
+
+
 def test_evidence_ids_use_kind_colon_value() -> None:
     """P7-1: ids must match the shape the prompt's sample answer uses."""
     from app.incident_analysis.test_support import make_metric

@@ -22,6 +22,23 @@ METRIC_NAMES: tuple[str, ...] = (
     "api_latency_ms",
 )
 
+#: One canonical evidence-id format, defined once (R-34, P7-1):
+#: `kind:value`, NO space after the colon. The analysis prompt's sample
+#: answer cites `metric:1`, and the Guard compares these strings exactly,
+#: so any other shape (for example `metric: 1`) makes a model that copies
+#: the prompt look like it invented evidence.
+EVIDENCE_ID_SEPARATOR = ":"
+METRIC_EVIDENCE_KIND = "metric"
+DEPLOYMENT_EVIDENCE_KIND = "deployment"
+INCIDENT_EVIDENCE_KIND = "incident"
+BASELINE_EVIDENCE_KIND = "baseline"
+
+
+def evidence_id(kind: str, value: object) -> str:
+    """Builds a citable id in the one canonical format."""
+    return f"{kind}{EVIDENCE_ID_SEPARATOR}{value}"
+
+
 #: Below this, a baseline mean is treated as "effectively zero" so
 #: percentage deviation doesn't divide by ~0.
 _NEAR_ZERO = 1e-9
@@ -97,11 +114,7 @@ class MetricEvidence:
 
     @property
     def evidence_id(self) -> str:
-        # No space after the colon: the prompt's own sample answer cites
-        # "metric:1", so an id of "metric: 1" never matched what the model
-        # was told to write, and every claim it made was rejected as citing
-        # evidence that does not exist (P7-1). Ids are `kind:value`.
-        return f"metric:{self.snapshot_id}"
+        return evidence_id(METRIC_EVIDENCE_KIND, self.snapshot_id)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -127,7 +140,7 @@ class DeploymentEvidence:
 
     @property
     def evidence_id(self) -> str:
-        return f"deployment:{self.deployment_id}"
+        return evidence_id(DEPLOYMENT_EVIDENCE_KIND, self.deployment_id)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -152,7 +165,7 @@ class PastIncidentEvidence:
 
     @property
     def evidence_id(self) -> str:
-        return f"incident:{self.incident_id}"
+        return evidence_id(INCIDENT_EVIDENCE_KIND, self.incident_id)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -180,7 +193,9 @@ class EvidenceBundle:
 
     def evidence_ids(self) -> set[str]:
         """Every citable id. Claims citing anything else are rejected."""
-        ids = {"baseline:" + metric for metric in METRIC_NAMES}
+        ids = {
+            evidence_id(BASELINE_EVIDENCE_KIND, metric) for metric in METRIC_NAMES
+        }
         ids.update(s.evidence_id for s in self.snapshots)
         ids.update(d.evidence_id for d in self.deployments)
         ids.update(p.evidence_id for p in self.similar_past)

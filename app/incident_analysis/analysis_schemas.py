@@ -95,6 +95,12 @@ class AnalysisResult(BaseModel):
     claims: list[Claim] = Field(default_factory=list)
     rejected_claims: list[RejectedClaim] = Field(default_factory=list)
     source: AnalysisSource
+    #: D5 (Shagun's answer): the free-text `root_cause` and
+    #: `recommended_action` are kept but are never validated by the Guard —
+    #: it checks structured claims only. Always True for LLM output, so
+    #: nothing may present the narrative as verified evidence. Healing reads
+    #: Guard-supported claims and the enumerated action, not this text.
+    narrative_unverified: bool = True
 
     def supported_claims(self) -> list[Claim]:
         return self.claims
