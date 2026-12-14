@@ -22,7 +22,7 @@ phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
 | 4 | Auth & security | 3 | Done |
 | 5 | Ingestion pipeline | 4 | Done |
 | 6 | ML models (Isolation Forest + XGBoost) | 4 | Done |
-| 7 | Incident analysis (LangGraph: Coordinator, Analysis, Correlation Guard) | 5 | **Next** |
+| 7 | Incident analysis (LangGraph: Coordinator, Analysis, Correlation Guard) | 5 | **Pushed for review** (`feature/phase-7-fix`, not merged) |
 | 8 | Self-healing (three-gate system) | 6 | Not started |
 | 9 | Observability (Prometheus + one Grafana dashboard) | 6 | Not started |
 | 10 | Security hardening | 7 | Not started |
@@ -48,6 +48,61 @@ Not yet verified on a developer machine (could not be run in the build
 environment): `docker compose up` with real containers, and a run of the
 full stack against a real Docker daemon. CI Stage 2 does build the
 production image on GitHub.
+
+---
+
+## Phase 7 — Incident Analysis (branch `feature/phase-7-fix`)
+
+Not merged. Shagun reviews and merges; nothing on `main` changed.
+
+**WHAT WAS BUILT:**
+- `app/incident_analysis/` pipeline: `graph.py` / `graph_state.py`
+  (Coordinator → Analysis → Correlation Guard), `evidence.py` /
+  `evidence_builder.py` (window boundaries, metric/log/deployment
+  context), `guard.py` (Correlation Guard), `llm_client.py`,
+  `rule_based.py` (third fallback), `tasks.py` / `service.py`.
+- Guard: a claim that cites evidence which does not exist, or cites a
+  metric/log outside the window's evidence, is rejected before it can
+  reach an incident row.
+- `llm_client.py` writes one `llm_call_log` row per attempt, failures
+  included (R-96). Fallback order: configured provider → Ollama →
+  rule-based.
+- `/health` gained the `llm` key (`not_configured` / `healthy` /
+  `unhealthy`, 60s cache) — see Decision Log D2.
+- Tests added for guard, evidence, graph, llm client, rule-based
+  fallback, tasks; stale route tests rewritten around real incident
+  rows and explicit 404s. Suite: 235 → 269 tests.
+
+**DECISIONS MADE:**
+- **D1** LLM provider is NVIDIA's OpenAI-compatible API via the
+  existing provider-neutral `httpx` client, not Groq. `groq`,
+  `langchain-groq`, and unused `langchain` pins removed after proving
+  no import. Ollama second, rule-based third. Blueprint §7.2 has the
+  log row.
+- **D2** `/health` services keys are `api, db, redis, celery, llm`.
+  Blueprint §7.2 has the log row.
+- Correlation Guard evidence is checked against the evidence bundle
+  built for that incident, not against the LLM's own output.
+
+**OPEN BLOCKERS (need Shagun's answer before Phase 8):**
+- **D3** The locked 12-phase list has no frontend/WebSocket phase,
+  yet §2.4 defines WebSocket events. `app/realtime/*` and
+  `app/shared/events.py` were to be parked, but `main.py`,
+  `ingestion/tasks.py`, `deployment_risk/tasks.py`,
+  `incident_analysis/tasks.py` and `graph_state.py` import them, so
+  removing them breaks the pipeline. They are retained pending D3.
+  `app/healing/repository.py` (Phase 8 scope) is imported by
+  `incident_analysis/service.py` for the Gate 3 count.
+- **D4** No `dev` branch created; stacked `feature/phase-N-*` branches
+  are used instead.
+- Real-LLM smoke run (`make smoke-incident`) not run here — it needs a
+  real `LLM_API_KEY` on Shagun's machine.
+
+**EVIDENCE:** `docs/phase-7-evidence.md` (raw command output, CI run
+49265443793, mutation check).
+
+**BLUEPRINT DEVIATIONS:** the two provider rows in the Decision Log
+above; no schema, API-shape, or phase-scope changes.
 
 ---
 
