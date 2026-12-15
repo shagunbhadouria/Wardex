@@ -37,6 +37,38 @@ Restored: `11 passed, 1 warning in 0.13s`
 
 Restored: `11 passed, 1 warning in 0.16s`
 
+## Live 15-minute recovery check (real containers, default 900 s)
+
+`sentinelai-api` and `sentinelai-worker` were recreated so the compose labels
+and the new task module were loaded. Two incidents were then run from inside
+the worker with `evaluate_and_execute`.
+
+- A: service `api`, `container_restart`. The label filter matched one
+  container and restarted it (`sentinelai-api` `StartedAt` = 00:08:01Z).
+  Two clean readings were stored after the restart.
+- B: `alert_escalation` on a synthetic service, left with one anomalous
+  reading after execution.
+
+`celery inspect scheduled` right after the executions:
+
+    {'eta': '2026-12-15T00:23:01.316143+00:00', 'name': 'healing.check_recovery',
+     'args': ['e2b77174-7f37-482c-a509-7f29450a7e2d']}
+    {'eta': '2026-12-15T00:23:01.339791+00:00', 'name': 'healing.check_recovery',
+     'args': ['9582a37d-85dc-4ef2-b986-51a99faa054b']}
+
+Worker log at 00:23:01Z:
+
+    healing.recovery_checked observed_snapshots=1 recovery_seconds=900 remediation_id=9582a37d-85dc-4ef2-b986-51a99faa054b success=False
+    healing.recovery_checked observed_snapshots=2 recovery_seconds=900 remediation_id=e2b77174-7f37-482c-a509-7f29450a7e2d success=True
+
+Rows after the checks:
+
+                     id                  |    action_type    | executed | success | recovery_time_seconds |          executed_at
+    -------------------------------------+-------------------+----------+---------+-----------------------+-------------------------------
+     9582a37d-85dc-4ef2-b986-51a99faa054b | alert_escalation  | t        | f       |                   900 | 2026-12-15 00:08:01.337002+00
+     e2b77174-7f37-482c-a509-7f29450a7e2d | container_restart | t        | t       |                   900 | 2026-12-15 00:08:00.834818+00
+    (2 rows)
+
 ## What each review item maps to
 
 | Item | Where |
