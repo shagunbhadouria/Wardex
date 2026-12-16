@@ -13,7 +13,7 @@ kombu==5.4.2
 redis==5.0.7
 
 # Database (SQLAlchemy 2.0)
-SQLAlchemy==2.0.31
+SQLAlchemy==2.1.10
 alembic==1.13.2
 psycopg2-binary==2.9.9
 asyncpg==0.29.0
