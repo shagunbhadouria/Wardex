@@ -83,9 +83,14 @@ Open items recorded there:
     TECH DEBT SEC-001  reduced to 2 findings with no fixed release
     TECH DEBT SEC-002  closed: owner confirmed the old .env key was rotated (2026-12-16)
     TECH DEBT SEC-003  closed: datasources.yml untracked (git rm --cached)
-    TECH DEBT SEC-004  hash-pinned requirements
+    TECH DEBT SEC-004  hash-pinned requirements (optional; not required by Blueprint)
     TECH DEBT AUTH-002 per-service API keys (existing)
-    TECH DEBT AUTH-003 no account lockout (Google-only login)
+
+A07: account lockout is not required by Blueprint 2.5 (no password login) —
+noted in the checklist instead of a Tech Debt ID.
+A08: Dockerfile bases now pin the digest
+`python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34`
+in all three stages.
 
 ## Follow-up fixes after review of the checklist
 
