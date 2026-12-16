@@ -15,7 +15,7 @@ from app.incident_analysis.routes import router as incidents_router
 from app.ingestion.routes import router as ingestion_router
 from app.realtime.routes import router as realtime_router
 from app.services.routes import router as services_router
-from app.shared.health import get_service_health
+from app.shared.health import check_celery, get_service_health
 from app.shared.logging import logger, setup_logging
 from app.shared.metrics import scrape_latest
 from app.shared.middleware import RequestIdMiddleware, register_error_handlers
@@ -35,6 +35,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         environment=settings.ENVIRONMENT,
         version="1.0.0",
     )
+    # Warm the Celery health cache so /health stays under the 200 ms p95
+    # KPI (Rule R-79) instead of paying the ~0.5 s control.ping on the
+    # first request. Safe to fail: an unhealthy worker just caches
+    # "unhealthy".
+    try:
+        check_celery()
+    except Exception:  # noqa: BLE001
+        pass
     yield
     logger.info("app.shutdown")
 
