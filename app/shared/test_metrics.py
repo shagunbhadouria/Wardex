@@ -4,7 +4,11 @@ Each of the six metrics is asserted to increment from the code path that
 owns it, not only that the name exists in the registry.
 """
 
+import os
+import subprocess
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -237,6 +241,43 @@ def test_healing_attempt_and_verdict_increment_healing_counter(
     _check(db_session, None, str(row.id))
     assert (
         _val("sentinelai_healing_actions_total", verdict) == before_verdict + 1
+    )
+
+
+def test_worker_metric_is_visible_to_the_api_scrape(tmp_path: Path) -> None:
+    """P9-1: an increment in another process (the worker) shows at /metrics.
+
+    Each step runs in a fresh interpreter because prometheus_client chooses
+    its multiprocess mode at import time from PROMETHEUS_MULTIPROC_DIR.
+    """
+    env = {
+        **os.environ,
+        "PROMETHEUS_MULTIPROC_DIR": str(tmp_path),
+    }
+    writer = (
+        "from app.shared import metrics as m; "
+        "m.record_anomaly('worker-svc')"
+    )
+    subprocess.run(
+        [sys.executable, "-c", writer],
+        env=env,
+        cwd=os.getcwd(),
+        check=True,
+    )
+    reader = (
+        "from fastapi.testclient import TestClient\n"
+        "from app.main import app\n"
+        "body = TestClient(app).get('/metrics').text\n"
+        "assert (\n"
+        "    'sentinelai_anomalies_detected_total{service=\"worker-svc\"} 1.0'\n"
+        "    in body\n"
+        "), body\n"
+    )
+    subprocess.run(
+        [sys.executable, "-c", reader],
+        env=env,
+        cwd=os.getcwd(),
+        check=True,
     )
 
 

@@ -4,6 +4,7 @@ Six custom application metrics, exposed at GET /metrics.
 Zero series are created at init so panels show data, not empty.
 """
 
+import os
 from typing import Any, Optional
 
 from prometheus_client import REGISTRY, Counter, Histogram
@@ -108,6 +109,28 @@ def record_llm_call(
         ).observe(max(0.0, duration_seconds))
     except Exception:  # noqa: BLE001
         logger.warn("metrics.llm_failed", stage=stage)
+
+
+def scrape_latest() -> bytes:
+    """Renders the exposition, merging every process when enabled.
+
+    Prometheus counters live in process memory by default, so a metric
+    incremented in the Celery worker is invisible to a scrape of the API.
+    With PROMETHEUS_MULTIPROC_DIR set (compose: a shared volume mounted in
+    both containers), prometheus_client writes each process's values to
+    mmap files and this collector merges them into one scrape.
+    """
+    from prometheus_client import CollectorRegistry, generate_latest
+
+    init_zero_counters()
+    directory = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
+    if not directory:
+        return bytes(generate_latest())
+    from prometheus_client.multiprocess import MultiProcessCollector
+
+    registry = CollectorRegistry()
+    MultiProcessCollector(registry, path=directory)
+    return bytes(generate_latest(registry))
 
 
 def record_healing(
