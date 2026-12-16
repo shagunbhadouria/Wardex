@@ -4,7 +4,7 @@
 pytest==8.2.2
 pytest-asyncio==0.23.7
 pytest-cov==5.0.0
-pytest-mock==3.14.0
+pytest-mock==3.17.0
 requests==2.32.3
 
 # Linting, Formatting & Type Checking
