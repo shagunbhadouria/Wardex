@@ -80,9 +80,47 @@ See `docs/owasp-checklist.md` section "Secrets audit": `.env` history commit
 
 Open items recorded there:
 
-    TECH DEBT SEC-001  upgrade 45 vulnerable pins (needs approval, R-11)
-    TECH DEBT SEC-002  owner must confirm the old .env credential was rotated
-    TECH DEBT SEC-003  untrack grafana/provisioning/datasources/datasources.yml
+    TECH DEBT SEC-001  reduced to 2 findings with no fixed release
+    TECH DEBT SEC-002  closed: owner confirmed the old .env key was rotated (2026-12-16)
+    TECH DEBT SEC-003  closed: datasources.yml untracked (git rm --cached)
     TECH DEBT SEC-004  hash-pinned requirements
     TECH DEBT AUTH-002 per-service API keys (existing)
     TECH DEBT AUTH-003 no account lockout (Google-only login)
+
+## Follow-up fixes after review of the checklist
+
+### SEC-001 — vulnerable pins upgraded (owner approved)
+
+    fastapi          0.111.0 -> 0.168.1   (pulls starlette 1.10.0)
+    pydantic         2.7.4   -> 2.14.4
+    authlib          1.3.1   -> 1.9.11
+    python-jose      3.3.0   -> 3.5.0
+    langgraph        0.1.9   -> 1.3.3
+    langchain-core   0.2.43  -> 1.9.5      (pulls langsmith 0.17.0)
+
+`pip check`: `No broken requirements found.`
+`pip-audit -r requirements.txt`: 45 findings -> 2 findings, both with no
+fixed release (`python-jose 3.5.0 PYSEC-2026-4298`, `ecdsa 0.19.2
+PYSEC-2026-1325`). Baseline updated to those two.
+
+### SEC-003 — untracked local-rendered datasource file
+
+    git rm --cached grafana/provisioning/datasources/datasources.yml
+
+`.gitignore` already listed the file; `make monitoring` renders it from
+`.env`. The `.secrets.baseline` entry for it was removed (10 -> 9 files).
+
+### SEC-002 — closed
+
+Owner (Shagun) confirmed on 2026-12-16 that the key exposed in the old
+`feature/phase-7-fix` `.env` history was rotated. Agent did not read `.env`.
+
+### Checks after these fixes (test image rebuilt)
+
+    $ python scripts/pip_audit_gate.py
+    pip-audit: 2 known findings (baseline 2)
+    gate=0
+    flake8=0
+    isort=0
+    Success: no issues found in 148 source files
+    351 passed, 10 warnings in 56.42s

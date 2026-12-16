@@ -71,6 +71,11 @@ production image on GitHub.
   limit table, 429 envelope, CORS origins and 422 validation.
 - `docs/owasp-checklist.md` with A01–A10 evidence, Tech Debt IDs and the
   secrets audit.
+- Vulnerable pins upgraded (fastapi 0.168.1, pydantic 2.14.4, authlib
+  1.9.11, python-jose 3.5.0, langgraph 1.3.3, langchain-core 1.9.5); audit
+  went from 45 findings to 2 with no fixed release.
+- `grafana/provisioning/datasources/datasources.yml` untracked (rendered from
+  `.env` by `make monitoring`).
 
 **EVIDENCE:** `docs/phase-10-evidence.md` (raw output, 351 passed).
 

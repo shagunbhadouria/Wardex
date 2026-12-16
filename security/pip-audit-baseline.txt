@@ -1,48 +1,6 @@
 # Known pip-audit findings at baseline time (TECH DEBT SEC-001).
+# Both have no fixed release yet; everything else was upgraded in Phase 10.
 # Format: package version vulnerability-id
 # New findings not listed here fail scripts/pip_audit_gate.py.
-langgraph 0.1.9 PYSEC-2026-83
-langgraph 0.1.9 PYSEC-2026-2194
-langchain-core 0.2.43 PYSEC-2026-373
-langchain-core 0.2.43 PYSEC-2026-1518
-langchain-core 0.2.43 PYSEC-2026-2193
-langchain-core 0.2.43 PYSEC-2026-2562
-langchain-core 0.2.43 PYSEC-2026-2564
-langchain-core 0.2.43 PYSEC-2026-2563
-authlib 1.3.1 PYSEC-2026-25
-authlib 1.3.1 PYSEC-2026-1201
-authlib 1.3.1 PYSEC-2026-1200
-authlib 1.3.1 PYSEC-2026-1202
-authlib 1.3.1 PYSEC-2026-1203
-authlib 1.3.1 PYSEC-2026-188
-authlib 1.3.1 PYSEC-2026-287
-authlib 1.3.1 PYSEC-2026-2117
-authlib 1.3.1 PYSEC-2026-2116
-authlib 1.3.1 PYSEC-2026-2119
-authlib 1.3.1 PYSEC-2026-4357
-authlib 1.3.1 PYSEC-2026-4359
-authlib 1.3.1 PYSEC-2026-4358
-authlib 1.3.1 PYSEC-2026-4355
-authlib 1.3.1 PYSEC-2026-4356
-authlib 1.3.1 PYSEC-2026-4354
-authlib 1.3.1 GHSA-6v38-4h7w-rj9h
-authlib 1.3.1 GHSA-c73q-w75p-j82v
-python-jose 3.3.0 PYSEC-2024-232
-python-jose 3.3.0 PYSEC-2024-233
-python-jose 3.3.0 PYSEC-2025-185
-python-jose 3.3.0 PYSEC-2026-4298
-langsmith 0.1.147 PYSEC-2026-2582
-langsmith 0.1.147 PYSEC-2026-2583
-langsmith 0.1.147 GHSA-f4xh-w4cj-qxq8
-orjson 3.13.0 PYSEC-2026-4404
-orjson 3.13.0 PYSEC-2026-4405
-orjson 3.13.0 PYSEC-2026-4403
-orjson 3.13.0 PYSEC-2026-4406
-starlette 0.37.2 PYSEC-2026-161
-starlette 0.37.2 PYSEC-2026-249
-starlette 0.37.2 PYSEC-2026-248
-starlette 0.37.2 PYSEC-2026-1943
-starlette 0.37.2 PYSEC-2026-1941
-starlette 0.37.2 PYSEC-2026-2281
-starlette 0.37.2 PYSEC-2026-2280
+python-jose 3.5.0 PYSEC-2026-4298
 ecdsa 0.19.2 PYSEC-2026-1325
