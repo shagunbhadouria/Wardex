@@ -62,7 +62,6 @@ def test_scenario_status_expires() -> None:
         duration_seconds=1,
     )
     time.sleep(1.2)
-    chaos_service._cancel("memory-leak")
     status = chaos_service.get_status("memory-leak")
     assert status is None
 

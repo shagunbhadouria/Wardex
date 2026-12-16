@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.shared import perf_metrics as _perf_metrics
 from app.shared.errors import SentinelError
 from app.shared.logging import logger
 from app.shared.types import ApiResponse, ErrorDetail, ResponseMeta
@@ -47,6 +48,10 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
 
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Process-Time"] = f"{process_time:.4f}"
+        try:
+            _perf_metrics.record_latency(request.url.path, process_time)
+        except Exception:  # noqa: BLE001 - metrics never break requests
+            pass
         return response
 
 
