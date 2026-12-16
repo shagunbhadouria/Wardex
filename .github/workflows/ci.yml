@@ -10,6 +10,7 @@ on:
         feature/phase-7-fix-2,
         feature/phase-8-prep,
         feature/phase-9-prep,
+        feature/phase-10-prep,
       ]
   pull_request:
     branches: [ main, dev ]
@@ -85,6 +86,11 @@ jobs:
 
       - name: Run Mypy Type Checking
         run: mypy app
+
+      - name: Dependency Vulnerability Scan (pip-audit)
+        # P10-1 / A06. Fails on any finding not already recorded in
+        # security/pip-audit-baseline.txt (TECH DEBT SEC-001).
+        run: python scripts/pip_audit_gate.py
 
       - name: Apply Database Migrations
         # TECH DEBT FIX (Phase 4): this step was missing entirely before

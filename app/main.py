@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -104,7 +104,10 @@ def create_app() -> FastAPI:
         summary="Health Check Endpoint",
         tags=["System"],
     )
-    async def health_check() -> ApiResponse[HealthStatus]:
+    @limiter.limit("200/minute")
+    async def health_check(
+        request: Request,
+    ) -> ApiResponse[HealthStatus]:
         """Returns application startup and connectivity health status.
 
         TECH DEBT OBS-001 RESOLVED (Phase 5): db/redis/celery are real
