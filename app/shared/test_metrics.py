@@ -272,6 +272,8 @@ def test_worker_metric_is_visible_to_the_api_scrape(tmp_path: Path) -> None:
         "    'sentinelai_anomalies_detected_total{service=\"worker-svc\"} 1.0'\n"
         "    in body\n"
         "), body\n"
+        "assert 'process_resident_memory_bytes' in body\n"
+        "assert 'process_cpu_seconds_total' in body\n"
     )
     subprocess.run(
         [sys.executable, "-c", reader],

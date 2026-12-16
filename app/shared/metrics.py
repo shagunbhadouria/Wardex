@@ -126,9 +126,13 @@ def scrape_latest() -> bytes:
     directory = os.environ.get("PROMETHEUS_MULTIPROC_DIR")
     if not directory:
         return bytes(generate_latest())
+    from prometheus_client import ProcessCollector
     from prometheus_client.multiprocess import MultiProcessCollector
 
     registry = CollectorRegistry()
+    # Infrastructure health: this API process's own CPU and memory. In the
+    # default registry these come for free; a custom registry needs it added.
+    ProcessCollector(registry=registry)
     MultiProcessCollector(registry, path=directory)
     return bytes(generate_latest(registry))
 

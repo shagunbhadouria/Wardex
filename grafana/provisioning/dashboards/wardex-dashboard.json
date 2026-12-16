@@ -12,7 +12,7 @@
       },
       "targets": [
         {
-          "expr": "rate(sentinelai_metrics_ingested_total[1m])",
+          "expr": "rate(sentinelai_metrics_ingested_total{service!=\"unknown\"}[1m])",
           "legendFormat": "{{service}}",
           "refId": "A"
         }
@@ -34,7 +34,7 @@
       },
       "targets": [
         {
-          "expr": "rate(sentinelai_anomalies_detected_total[1m])",
+          "expr": "rate(sentinelai_anomalies_detected_total{service!=\"unknown\"}[1m])",
           "legendFormat": "{{service}}",
           "refId": "A"
         }
@@ -56,7 +56,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (status) (sentinelai_incidents_total)",
+          "expr": "sum by (status) (sentinelai_incidents_total{severity!=\"unknown\"})",
           "legendFormat": "{{status}}",
           "refId": "A"
         }
@@ -78,7 +78,7 @@
       },
       "targets": [
         {
-          "expr": "sentinelai_deployments_scored_total",
+          "expr": "sentinelai_deployments_scored_total{risk_bucket!=\"unknown\"}",
           "legendFormat": "{{risk_bucket}}",
           "refId": "A"
         }
@@ -122,7 +122,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (action, executed, success) (sentinelai_healing_actions_total)",
+          "expr": "sum by (action, executed, success) (sentinelai_healing_actions_total{action!=\"unknown\"})",
           "legendFormat": "{{action}} executed={{executed}} success={{success}}",
           "refId": "A"
         }
@@ -133,6 +133,50 @@
         "w": 8,
         "x": 16,
         "y": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "API Process CPU (cores)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": ""
+      },
+      "targets": [
+        {
+          "expr": "rate(process_cpu_seconds_total[1m])",
+          "legendFormat": "api cpu",
+          "refId": "A"
+        }
+      ],
+      "id": 7,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "API Memory (resident MB)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": ""
+      },
+      "targets": [
+        {
+          "expr": "process_resident_memory_bytes / 1024 / 1024",
+          "legendFormat": "api rss MB",
+          "refId": "A"
+        }
+      ],
+      "id": 8,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
       }
     }
   ],

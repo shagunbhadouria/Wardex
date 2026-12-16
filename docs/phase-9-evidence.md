@@ -93,4 +93,20 @@ data from Prometheus:
     histogram_quantile p95 by stage                 -> coordinator 9.75, analyzing 29
     sum by (action, executed, success) healing      -> container_restart/executed=false/success=none 1
 
+### Dashboard clean-up after review
+
+- Every panel query now excludes the `unknown` zero-init series, e.g.
+  `rate(sentinelai_metrics_ingested_total{service!="unknown"}[1m])`.
+- Two infrastructure panels added: **API Process CPU (cores)** and **API Memory
+  (resident MB)**, read from `process_cpu_seconds_total` and
+  `process_resident_memory_bytes`. `scrape_latest()` adds `ProcessCollector`
+  when the multiprocess registry is used; no new dependency and no new
+  container. (These are the API process only, not host or worker CPU.)
+- After recreating `sentinelai-api`, Grafana reloaded 8 panels.
+
+    rate(process_cpu_seconds_total[1m])                    -> 0.004 (1 series)
+    process_resident_memory_bytes / 1024 / 1024            -> 253.3 MB (1 series)
+    rate(sentinelai_metrics_ingested_total{service!="unknown"}[5m]) -> 2 series, no unknown
+    sum by (status) (sentinelai_incidents_total{severity!="unknown"}) -> open 2
+
 - Grafana screenshot is Shagun's job.
