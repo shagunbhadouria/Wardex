@@ -14,6 +14,9 @@
 - **3-Node LangGraph Incident Pipeline** (Built, Phase 7): Focused state graph (Coordinator $\rightarrow$ Analysis Agent $\rightarrow$ Correlation Guard) delivering validated RCA in < 60s.
 - **3-Gate Self-Healing Safety System** (Built, Phase 8): Autonomous actions bounded by Confidence ($>0.82$), Risk Class (`LOW`/`MED`, never `HIGH`), and Historical Success Count ($\ge 3$).
 - **Integrated Observability** (Built, Phase 9): Prometheus metrics (`/metrics`) + Grafana dashboard for service health and LLM call latency tracking.
+- **Security Hardening** (Built, Phase 10): OWASP A01–A10 checklist, pip-audit gate, invalid-token tests, rate limits, CORS, and input validation.
+- **Performance and Chaos** (Built, Phase 11): p95 < 200 ms for non-LLM endpoints, two chaos scenarios that run end to end.
+- **Docs and Demo Prep** (Built, Phase 12): technical runbook, seed data, and container-based test/lint commands.
 
 ---
 
@@ -126,9 +129,10 @@ make format
 
 ## 📁 Repository Structure
 
-> **Build status:** Phases 1–6 complete (foundation, backend skeleton,
-> database layer, auth & security, ingestion pipeline, ML models). Phase 7
-> (LangGraph incident analysis) is next; **6 of 12 phases remain (7–12)**.
+> **Build status:** Phases 1–12 implemented (foundation, backend skeleton,
+> database layer, auth & security, ingestion pipeline, ML models, incident
+> analysis, self-healing, observability, security hardening, performance
+> and chaos, docs and demo prep). See `CHANGELOG.md` for per-phase detail.
 > Isolation Forest and XGBoost are trained on synthetic data (held-out:
 > 0% false positives, 100% injected-anomaly catch rate, 84.25% deployment
 > risk accuracy). These are bootstrap figures, not real-world performance.
@@ -151,9 +155,9 @@ make format
 │   ├── anomaly_detection/          # Isolation Forest model class + synthetic training data (Phase 6, real)
 │   ├── deployment_risk/            # GitHub webhook (HMAC) -> DeploymentService -> async XGBoost scoring (Phase 6, real)
 │   ├── ml/                         # Flat-JSON training run logger — the MLflow replacement (Phase 6, real)
-│   ├── incident_analysis/          # Models/migrations real; routes are JWT-gated stubs (LangGraph lands Phase 7)
-│   ├── healing/                    # remediations table only — no repository/routes yet (Phase 8)
-│   ├── chaos/                      # Admin-only JWT-gated stub (real chaos scenarios land Phase 11)
+│   ├── incident_analysis/          # LangGraph 3-node pipeline + Correlation Guard (Phase 7)
+│   ├── healing/                    # Three-gate self-healing, Gate 3 reads remediations COUNT (Phase 8)
+│   ├── chaos/                      # Two chaos scenarios: high-error-rate and memory-leak (Phase 11)
 │   └── test_main.py                # Health check tests (co-located per R-17)
 ├── migrations/                     # 8 Alembic migrations: 6 Blueprint tables + users, fully reversible
 ├── scripts/                        # train_isolation_forest.py, train_xgboost.py — offline model training (Phase 6)

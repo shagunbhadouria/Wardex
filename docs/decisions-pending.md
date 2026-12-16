@@ -60,8 +60,9 @@ user-supplied service name. The socket risk is documented per R-65.
 Status: **implemented** — restart only targets containers labelled
 `wardex.restartable=true` + `wardex.service=<name>`.
 
-## Open input
+## Phase 7 review items
 
-`PHASE7-REVIEW-FINDINGS.md` is not in the repo, so the Phase 7 review
-items (for example P7-1, evidence ID mismatch) are not started. Work on
-Phase 8 is paused until that file arrives.
+`PHASE7-REVIEW-FINDINGS.md` is present in the repository. The Phase 7
+review items (P7-1..P7-5) were closed in commit `2ee9f0f` on
+`feature/phase-7-fix-2` and merged into `main` (PR #4). This note is
+kept for history only.
