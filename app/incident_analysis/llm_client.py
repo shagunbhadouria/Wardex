@@ -35,6 +35,7 @@ from app.incident_analysis.llm_types import (
 )
 from app.shared.llm_probe import is_llm_configured
 from app.shared.logging import logger
+from app.shared.metrics import record_llm_call
 
 
 class LlmClient:
@@ -297,3 +298,9 @@ class LlmClient:
                 model=fields.get("model"),
                 error=str(exc),
             )
+        # Phase 9: single choke point for every attempt, success or failure.
+        record_llm_call(
+            str(fields.get("stage") or "unknown"),
+            bool(fields.get("success")),
+            max(0.0, float(fields.get("latency_ms") or 0)) / 1000.0,
+        )

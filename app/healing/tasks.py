@@ -23,6 +23,7 @@ from app.incident_analysis.repository import IncidentRepository
 from app.ingestion.repository import MetricSnapshotRepository
 from app.shared.celery_retry import retry_or_fail
 from app.shared.logging import logger
+from app.shared.metrics import record_healing
 
 RECOVERY_TASK_NAME = "healing.check_recovery"
 
@@ -87,6 +88,8 @@ def _check(db, task, remediation_id: str) -> dict:
         row, success=recovered, recovery_time_seconds=elapsed
     )
     db.commit()
+    # Phase 9: the verified verdict, separate series from the attempt.
+    record_healing(str(row.action_type), True, recovered)
     logger.info(
         "healing.recovery_checked",
         remediation_id=remediation_id,

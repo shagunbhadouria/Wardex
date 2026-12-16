@@ -19,6 +19,7 @@ from app.incident_analysis.models import Incident
 from app.services.repository import ServiceRepository
 from app.shared.events import HEALING_ACTION, publish_event
 from app.shared.logging import logger
+from app.shared.metrics import record_healing
 
 
 def evaluate_and_execute(
@@ -44,6 +45,9 @@ def evaluate_and_execute(
         row = persist_gate_result(
             db, incident=incident, action_type=action_type, result=result
         )
+        # Phase 9: one increment per gate evaluation. `success=none` means
+        # the outcome is still open; the recovery task records the verdict.
+        record_healing(action_type, bool(result.executed), None)
 
         executed_ok = False
         if result.executed:
