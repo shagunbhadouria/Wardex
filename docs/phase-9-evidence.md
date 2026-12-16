@@ -72,4 +72,25 @@ second process scrapes and finds the series).
   path: ingest service, confirmed anomaly, incident creation, deployment
   scorer, LLM `_write_log`, healing gate evaluation and recovery verdict.
 - Dashboard now has six panels; the sixth is Healing Actions.
+## Grafana stack check (monitoring compose)
+
+`docker compose -f docker-compose.monitoring.yml up -d` (Grafana on port 3002;
+port 3001 was taken by another local app, so the mapping is now
+`${GRAFANA_PORT:-3002}:3000`).
+
+    GET localhost:3002/api/health -> {"database": "ok", "version": "11.0.0"}
+    GET /api/search?type=dash-db -> [{"uid": "wardex-observability-dashboard", "title": "Wardex Observability"}]
+    GET /api/datasources -> [('PostgreSQL', 'postgres:5432', False), ('Prometheus', 'http://prometheus:9090', True)]
+    Prometheus target sentinelai-api:8000 -> health up
+
+After a fresh smoke run (confidence 0.98), every dashboard expression returned
+data from Prometheus:
+
+    rate(sentinelai_metrics_ingested_total[1m])     -> smoke-81aecebb 0.36
+    rate(sentinelai_anomalies_detected_total[2m])   -> smoke-81aecebb present
+    sum by (status) (sentinelai_incidents_total)    -> open 2
+    sentinelai_deployments_scored_total             -> high 1
+    histogram_quantile p95 by stage                 -> coordinator 9.75, analyzing 29
+    sum by (action, executed, success) healing      -> container_restart/executed=false/success=none 1
+
 - Grafana screenshot is Shagun's job.
