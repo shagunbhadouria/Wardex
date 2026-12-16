@@ -21,7 +21,8 @@ services:
     container_name: sentinelai-grafana
     restart: unless-stopped
     ports:
-      - "3001:3000"
+      # 3001 is often taken by another local app; override with GRAFANA_PORT.
+      - "${GRAFANA_PORT:-3002}:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
@@ -29,6 +30,7 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/dashboards:ro
     networks:
       - sentinelai-network
     depends_on:

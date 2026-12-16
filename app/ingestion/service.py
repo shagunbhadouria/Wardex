@@ -10,6 +10,7 @@ from app.ingestion.tasks import run_anomaly_detection
 from app.services.service import ServiceService
 from app.shared.celery_retry import dispatch_task
 from app.shared.logging import logger
+from app.shared.metrics import record_metric_ingested
 
 
 class MetricSnapshotService:
@@ -46,6 +47,11 @@ class MetricSnapshotService:
             api_latency_ms=api_latency_ms,
             request_count=request_count,
         )
+        try:
+            svc = self.service_service.get_service_or_404(service_id)
+            record_metric_ingested(str(svc.name))
+        except Exception as exc:  # noqa: BLE001 - metrics never break ingestion
+            logger.warn("metrics.ingested_skipped", error=str(exc))
         logger.info(
             "metric_snapshot.ingested",
             service_id=str(service_id),

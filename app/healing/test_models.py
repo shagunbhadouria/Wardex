@@ -66,7 +66,10 @@ def test_gate3_count_query_pattern(db_session: Session) -> None:
     """Exercises the exact query Gate 3 runs (Blueprint 2.3):
     SELECT COUNT(*) FROM remediations WHERE action_type = ? AND success = true
     """
-    incident = _make_incident(db_session, name="gate3-test-service")
+    # Unique service name: the table can hold real rows from a live run.
+    incident = _make_incident(
+        db_session, name=f"gate3-test-service-{uuid.uuid4().hex[:8]}"
+    )
 
     # Two successful container_restarts, one failed, one different action type.
     for success_value in (True, True, False):
@@ -96,7 +99,9 @@ def test_gate3_count_query_pattern(db_session: Session) -> None:
 
     count = (
         db_session.query(func.count(Remediation.id))
+        .join(Incident, Incident.id == Remediation.incident_id)
         .filter(
+            Incident.service_id == incident.service_id,
             Remediation.action_type == "container_restart",
             Remediation.success.is_(True),
         )

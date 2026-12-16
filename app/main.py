@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -17,6 +17,7 @@ from app.realtime.routes import router as realtime_router
 from app.services.routes import router as services_router
 from app.shared.health import get_service_health
 from app.shared.logging import logger, setup_logging
+from app.shared.metrics import scrape_latest
 from app.shared.middleware import RequestIdMiddleware, register_error_handlers
 from app.shared.rate_limit import limiter
 from app.shared.types import ApiResponse, HealthStatus
@@ -87,6 +88,13 @@ def create_app() -> FastAPI:
     # ws://host/ws/dashboard, and a socket upgrade path is not a versioned
     # REST resource.
     app.include_router(realtime_router)
+
+    @app.get("/metrics", tags=["System"], include_in_schema=False)
+    async def metrics() -> Response:
+        """Prometheus scrape target (Phase 9). Unauthenticated infra."""
+        from prometheus_client import CONTENT_TYPE_LATEST
+
+        return Response(scrape_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.get(
         "/health",

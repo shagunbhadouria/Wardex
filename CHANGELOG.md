@@ -58,6 +58,24 @@ production image on GitHub.
 
 ---
 
+## Phase 9 — Observability (branch `feature/phase-9-prep`)
+
+**WHAT WAS BUILT:**
+- `app/shared/metrics.py` with six Prometheus metrics, exposed at
+  `GET /metrics`.
+- `PROMETHEUS_MULTIPROC_DIR` shared volume in `docker-compose.yml` so one
+  scrape of the API also shows counters incremented in the Celery worker.
+- One Grafana dashboard with six panels (including Healing Actions) in
+  `docker-compose.monitoring.yml`.
+- Anomaly, LLM and healing metrics are wired from their owning code paths
+  (`ingestion/tasks.py`, `llm_client._write_log`, `healing/service.py`,
+  `healing/tasks.py`).
+
+**EVIDENCE:** `docs/phase-9-evidence.md` (raw output, 333 passed, mutation,
+live `/metrics` scrape with all six series).
+
+---
+
 ## Phase 8 — Self-Healing (branch `feature/phase-8-prep`)
 
 **WHAT WAS BUILT:**

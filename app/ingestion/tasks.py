@@ -55,6 +55,7 @@ from app.services.repository import ServiceRepository
 from app.shared.celery_retry import retry_or_fail
 from app.shared.events import ANOMALY_DETECTED, publish_event
 from app.shared.logging import logger
+from app.shared.metrics import record_anomaly
 
 
 def _score(
@@ -90,6 +91,8 @@ def _handle_confirmed_anomaly(
     service = ServiceRepository(db).get_by_id(
         snapshot.service_id  # type: ignore[arg-type]
     )
+    # Phase 9: one increment per confirmed anomalous snapshot.
+    record_anomaly(str(service.name) if service is not None else "unknown")
     publish_event(
         ANOMALY_DETECTED,
         {
