@@ -9,6 +9,7 @@ failure-path behavior against an unreachable target.
 from unittest.mock import MagicMock, patch
 
 from app.shared.health import (
+    _celery_status_cache,
     _llm_status_cache,
     check_celery,
     check_database,
@@ -16,6 +17,11 @@ from app.shared.health import (
     check_redis,
     get_service_health,
 )
+
+
+def setup_function() -> None:
+    _celery_status_cache.clear()
+    _llm_status_cache.clear()
 
 
 def test_check_database_healthy_against_real_test_db() -> None:

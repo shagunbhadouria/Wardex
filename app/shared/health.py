@@ -21,7 +21,7 @@ from sqlalchemy import text
 
 from app.celery_app import celery
 from app.database import SessionLocal
-from app.shared.constants import CACHE_TTL_HEALTH
+from app.shared.constants import CACHE_TTL_CELERY_HEALTH, CACHE_TTL_HEALTH
 from app.shared.llm_probe import probe_status
 from app.shared.redis_client import redis_client
 
@@ -30,6 +30,13 @@ from app.shared.redis_client import redis_client
 #: and must not depend on Redis being up to answer a question about
 #: whether Redis is up.
 _llm_status_cache: dict[str, tuple[float, str]] = {}
+
+#: (monotonic timestamp, status) of the last Celery worker probe. Celery's
+#: control.ping takes ~0.5s even on a healthy worker, which would push
+#: /health past the 200 ms p95 KPI under load; a short process-local cache
+#: keeps the probe honest (still real, just not on every request) while
+#: staying fast. Process-local on purpose, same rationale as the LLM cache.
+_celery_status_cache: dict[str, tuple[float, str]] = {}
 
 
 def check_database() -> str:
@@ -66,12 +73,23 @@ def check_celery() -> str:
     queue depth, which isn't what "is a worker up" should measure.
     "unhealthy" also covers the honest case where no worker is running
     at all (empty response), not just a connection error.
+
+    The result is cached for CACHE_TTL_CELERY_HEALTH seconds: a single
+    ping takes ~0.5s even on a healthy worker, so probing on every
+    request would blow the 200 ms p95 KPI (Rule R-79). The cache is
+    process-local and short-lived, so a worker outage is still reported
+    within a few seconds.
     """
+    cached = _celery_status_cache.get("celery")
+    if cached is not None and (time.monotonic() - cached[0]) < CACHE_TTL_CELERY_HEALTH:
+        return cached[1]
     try:
-        replies = celery.control.ping(timeout=1.0)
-        return "healthy" if replies else "unhealthy"
+        replies = celery.control.ping(timeout=0.5)
+        status = "healthy" if replies else "unhealthy"
     except Exception:  # noqa: BLE001 — broker unreachable means unhealthy
-        return "unhealthy"
+        status = "unhealthy"
+    _celery_status_cache["celery"] = (time.monotonic(), status)
+    return status
 
 
 def check_llm() -> str:

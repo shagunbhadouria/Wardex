@@ -81,6 +81,22 @@ production image on GitHub.
 
 ---
 
+## Phase 11 — Performance + Chaos (branch `feature/phase-11-prep`)
+
+**WHAT WAS BUILT:**
+- Chaos service now drives a burst of synthetic metric snapshots through
+  the real ingestion path for both scenarios (high-error-rate, memory-leak).
+- Scenario state moved from a module-level dict with threading.Timer to
+  Redis with a TTL.
+- `perf_metrics` wired into the request middleware (p95 per endpoint,
+  memory baseline).
+- `scripts/load_test.py`: dependency-free load test using httpx.
+- End-to-end integration tests for both chaos scenarios (2 passing).
+
+**EVIDENCE:** `docs/phase-11-evidence.md` (raw output, 363 passed).
+
+---
+
 ## Phase 9 — Observability (branch `feature/phase-9-prep`)
 
 **WHAT WAS BUILT:**

@@ -39,9 +39,9 @@ from websockets.sync.client import connect
 from app.auth import jwt_service
 from app.config import settings
 from app.shared.llm_probe import (
+    LlmProbeError,
     is_llm_configured,
     list_models,
-    LlmProbeError,
     missing_configured_models,
 )
 
