@@ -15,7 +15,7 @@ redis==5.0.7
 # Database (SQLAlchemy 2.0)
 SQLAlchemy==2.0.31
 alembic==1.13.2
-psycopg2-binary==2.9.9
+psycopg2-binary==2.9.13
 asyncpg==0.29.0
 
 # Core ML Models (Isolation Forest & XGBoost)
