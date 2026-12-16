@@ -127,14 +127,70 @@ class DeploymentRepository:
             .all()
         )
 
+    def update_outcome(
+        self, deployment_id: UUID, *, outcome: str, incident_id=None
+    ) -> Optional[Deployment]:
+        """Phase 8: record the known outcome of a deployment.
+
+        outcome is success / incident / rollback (Blueprint 2.3).
+        This is the write that unblocks author_incident_rate (ML-003):
+        it is called from incident resolution, not at scoring time.
+        """
+        deployment = self.get_by_id(deployment_id)
+        if deployment is None:
+            return None
+        deployment.outcome = outcome  # type: ignore[assignment]  # TYPE-002
+        if incident_id is not None:
+            deployment.incident_id = incident_id  # type: ignore[assignment]
+        self.db.commit()
+        self.db.refresh(deployment)
+        return deployment
+
+    def link_incident_to_outcome(
+        self,
+        *,
+        service_id: UUID,
+        detected_at,
+        incident_id: UUID,
+        outcome: str,
+        deployment_id: Optional[str] = None,
+    ) -> Optional[Deployment]:
+        """Phase 8 resolution logic: mark the deployment a claim blames (P8-5).
+
+        Only a deployment NAMED by a Guard-supported `recent_deployment`
+        claim is marked. The previous rule ("most recent deployment within
+        24 hours") tagged unrelated deployments as the cause of every
+        incident, which corrupted `author_incident_rate` with innocent
+        deploys. No named deployment means no write — an honest no-op.
+        """
+        from datetime import timedelta
+
+        if deployment_id is None:
+            return None
+        start = detected_at - timedelta(hours=24)
+        deployment = (
+            self.db.query(Deployment)
+            .filter(Deployment.id == deployment_id)
+            .filter(Deployment.service_id == service_id)
+            .filter(Deployment.deployed_at >= start)
+            .filter(Deployment.deployed_at <= detected_at)
+            .one_or_none()
+        )
+        if deployment is None:
+            return None
+        return self.update_outcome(
+            deployment.id,  # type: ignore[arg-type]
+            outcome=outcome,
+            incident_id=incident_id,
+        )
+
     def author_incident_rate(self, author_github: str) -> float:
         """Computes the author_incident_rate feature (Blueprint 2.3
         Feature 6: "computed from author's deploy history") from this
         author's own past deployments: incidents / total deployments,
 
-        TECH DEBT: ML-003 — this rate is 0.0 for every author today because
-        nothing writes Deployment.outcome (resolved in Phase 8), so the
-        numerator (incidents) is always 0. Tracked here, not silently.
+        ML-003 resolved in Phase 8: Deployment.outcome is written by
+        IncidentService.resolve via link_incident_to_outcome().
 
         excluding the deployment currently being scored (it hasn't
         happened yet at scoring time).

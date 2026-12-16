@@ -58,6 +58,32 @@ production image on GitHub.
 
 ---
 
+## Phase 8 — Self-Healing (branch `feature/phase-8-prep`)
+
+**WHAT WAS BUILT:**
+- Three-gate self-healing wired after the diagnosis: `app/healing/gates.py`
+  (Gate 1 confidence, Gate 2 risk class, Gate 3 verified recovery count),
+  `executor.py`, `service.py`, `repository.py`.
+- Recovery verification (`app/healing/tasks.py`): `success` stays NULL after
+  execution, and a Celery task scheduled `HEALING_RECOVERY_CHECK_SECONDS`
+  (default 900) later decides it from the service's own metrics.
+- Container restart is label-scoped: only containers carrying
+  `wardex.restartable=true` and `wardex.service=<name>` are eligible. No
+  container name is built from the user-supplied service name.
+- `app/shared/seed.py` is implemented: labelled `[SYNTHETIC DEMO DATA]`
+  history for demos (D6).
+- Deployment `outcome` is written only when a Guard-supported
+  `recent_deployment` claim names the deployment.
+
+**DECISIONS MADE:** D5 (narrative kept but marked unverified), D6 (shadow
+mode plus labelled synthetic seed), D7 (label-scoped restart). D8 is still
+open for Phase 11.
+
+**EVIDENCE:** `docs/phase-8-evidence.md` (raw output, 324 passed, both gate
+mutations).
+
+---
+
 ## Phase 7 — Incident Analysis (branch `feature/phase-7-fix`)
 
 Not merged. Shagun reviews and merges; nothing on `main` changed.

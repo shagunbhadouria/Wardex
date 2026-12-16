@@ -12,7 +12,7 @@
 - **Pre-Deployment Risk Scoring** (Built, Phase 6): Real-time 0–100 risk scoring with **XGBoost** on 6 high-signal deployment features via GitHub webhooks (< 800ms).
 - **Deterministic Correlation Guard** (Built, Phase 7): Safety engine that validates every LLM causal claim against actual metric and log evidence before surfacing it to humans.
 - **3-Node LangGraph Incident Pipeline** (Built, Phase 7): Focused state graph (Coordinator $\rightarrow$ Analysis Agent $\rightarrow$ Correlation Guard) delivering validated RCA in < 60s.
-- **3-Gate Self-Healing Safety System** (Planned, Phase 8): Autonomous actions bounded by Confidence ($>0.82$), Risk Class (`LOW`/`MED`, never `HIGH`), and Historical Success Count ($\ge 3$).
+- **3-Gate Self-Healing Safety System** (Built, Phase 8): Autonomous actions bounded by Confidence ($>0.82$), Risk Class (`LOW`/`MED`, never `HIGH`), and Historical Success Count ($\ge 3$).
 - **Integrated Observability** (Planned, Phase 9): Prometheus metrics + Grafana dashboard for service health and LLM call latency tracking.
 
 ---
@@ -66,6 +66,14 @@ Core services will be available:
 - **Interactive OpenAPI Docs**: `http://localhost:8000/docs`
 - **PostgreSQL**: `localhost:5432`
 - **Redis**: `localhost:6379`
+
+> **Security note (self-healing, R-65):** the Celery worker mounts
+> `/var/run/docker.sock`. That socket gives root-equivalent access to this
+> Docker host, so run the worker only on a machine you control. Wardex
+> restarts a container only when it carries both labels
+> `wardex.restartable=true` and `wardex.service=<service name>`, and never
+> builds a container name from a submitted service name. The database and
+> Redis containers carry no such label, so they can never be a target.
 
 ### 5. Optional: Start Monitoring Stack
 ```bash

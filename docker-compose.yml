@@ -41,6 +41,11 @@ services:
       target: production
     container_name: sentinelai-api
     restart: unless-stopped
+    # D7/P8-3: only a container carrying both labels may be restarted by
+    # self-healing. The executor never builds a name from a service name.
+    labels:
+      - "wardex.restartable=true"
+      - "wardex.service=api"
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,6 +72,11 @@ services:
       target: production
     container_name: sentinelai-worker
     restart: unless-stopped
+    # Labelled but NOT restartable: healing must not restart the process
+    # that performs the healing.
+    labels:
+      - "wardex.restartable=false"
+      - "wardex.service=worker"
     depends_on:
       postgres:
         condition: service_healthy

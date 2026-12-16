@@ -17,6 +17,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.deployment_risk.repository import DeploymentRepository
 from app.healing.repository import RemediationRepository
 from app.incident_analysis.enums import AnalysisStage, IncidentStatus
 from app.incident_analysis.llm_client import LlmClient
@@ -127,6 +128,19 @@ class IncidentService:
         )
         if resolved is None:  # pragma: no cover — row vanished mid-request
             raise NotFoundError(message=f"Incident {incident_id} not found.")
+        # Phase 8: record outcome on the likeliest recent deployment.
+        try:
+            remediation_ok = bool(
+                incident.remediation_success
+            ) or bool(incident.remediation_action and incident.root_cause)
+            DeploymentRepository(self.db).link_incident_to_outcome(
+                service_id=incident.service_id,  # type: ignore[arg-type]
+                detected_at=incident.detected_at,
+                incident_id=incident_id,
+                outcome="incident" if not remediation_ok else "success",
+            )
+        except Exception as exc:  # noqa: BLE001 — resolve must not fail on this
+            logger.error("incident.outcome_write_failed", error=str(exc))
         logger.info(
             "incident.resolved",
             incident_id=str(incident_id),
