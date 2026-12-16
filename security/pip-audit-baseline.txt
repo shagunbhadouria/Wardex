@@ -1,0 +1,6 @@
+# Known pip-audit findings at baseline time (TECH DEBT SEC-001).
+# Both have no fixed release yet; everything else was upgraded in Phase 10.
+# Format: package version vulnerability-id
+# New findings not listed here fail scripts/pip_audit_gate.py.
+python-jose 3.5.0 PYSEC-2026-4298
+ecdsa 0.19.2 PYSEC-2026-1325

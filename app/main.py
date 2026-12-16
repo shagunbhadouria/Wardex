@@ -3,7 +3,7 @@
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -20,6 +20,7 @@ from app.shared.logging import logger, setup_logging
 from app.shared.metrics import scrape_latest
 from app.shared.middleware import RequestIdMiddleware, register_error_handlers
 from app.shared.rate_limit import limiter
+from app.shared.security_headers import add_security_headers
 from app.shared.types import ApiResponse, HealthStatus
 
 API_V1_PREFIX = "/api/v1"
@@ -61,6 +62,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.add_middleware(RequestIdMiddleware)
+    add_security_headers(app)
     register_error_handlers(app)
 
     # Versioned routers — Blueprint v2 Section 2.4: base URL is /api/v1/.
@@ -102,7 +104,10 @@ def create_app() -> FastAPI:
         summary="Health Check Endpoint",
         tags=["System"],
     )
-    async def health_check() -> ApiResponse[HealthStatus]:
+    @limiter.limit("200/minute")
+    async def health_check(
+        request: Request,
+    ) -> ApiResponse[HealthStatus]:
         """Returns application startup and connectivity health status.
 
         TECH DEBT OBS-001 RESOLVED (Phase 5): db/redis/celery are real

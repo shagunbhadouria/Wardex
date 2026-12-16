@@ -58,6 +58,29 @@ production image on GitHub.
 
 ---
 
+## Phase 10 — Security Hardening (branch `feature/phase-10-prep`)
+
+**WHAT WAS BUILT:**
+- Security headers middleware (from the Phase 10 draft).
+- `pip-audit` gate in CI (`scripts/pip_audit_gate.py` +
+  `security/pip-audit-baseline.txt`) and `.github/dependabot.yml`.
+- Invalid-token tests: missing Bearer, expired, bad signature, tampered
+  payload, `alg=none`, wrong key, HS256 confusion, refresh reuse after
+  rotation and after revoke.
+- Rate limit on `/health` (200/min as Blueprint 2.4 lists); tests for the
+  limit table, 429 envelope, CORS origins and 422 validation.
+- `docs/owasp-checklist.md` with A01–A10 evidence, Tech Debt IDs and the
+  secrets audit.
+- Vulnerable pins upgraded (fastapi 0.168.1, pydantic 2.14.4, authlib
+  1.9.11, python-jose 3.5.0, langgraph 1.3.3, langchain-core 1.9.5); audit
+  went from 45 findings to 2 with no fixed release.
+- `grafana/provisioning/datasources/datasources.yml` untracked (rendered from
+  `.env` by `make monitoring`).
+
+**EVIDENCE:** `docs/phase-10-evidence.md` (raw output, 351 passed).
+
+---
+
 ## Phase 9 — Observability (branch `feature/phase-9-prep`)
 
 **WHAT WAS BUILT:**

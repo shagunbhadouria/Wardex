@@ -4,7 +4,7 @@
 
 Exactly three nodes (Blueprint v2 1.2/6.3: specialist fan-out was cut
 because it adds latency and state-sync risk without adding accuracy at this
-scale). Verified against the pinned `langgraph==0.1.9` API in this venv —
+scale). Verified against the pinned `langgraph==1.3.3` API in this venv —
 `StateGraph(schema)` / `add_node` / `set_entry_point` / `add_edge` /
 `compile()` / `invoke(state)` all exist and behave as used here (R-61/62).
 
