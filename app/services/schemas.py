@@ -1,21 +1,27 @@
 """Pydantic schemas for service routes (Blueprint v2 Section 2.4).
 
-Metric-related schemas (MetricSnapshotCreate, MetricSnapshotResponse,
-MetricListResponse, MetricIngestionResponse) moved to
-app.ingestion.schemas in the Phase 3 cycle fix.
+Boundary validation (R-31): name length and environment values are
+enforced here, before the service layer or DB is touched. Limits mirror
+the services table: name VARCHAR(100), environment in the Blueprint 2.3
+set (production, staging, development).
 """
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+
+SERVICE_NAME_MAX_LENGTH = 100
 
 
 class ServiceCreate(BaseModel):
     """Request body for POST /services."""
 
-    name: str
-    environment: str = "production"
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=SERVICE_NAME_MAX_LENGTH)
+    environment: Literal["production", "staging", "development"] = "production"
 
 
 class ServiceResponse(BaseModel):

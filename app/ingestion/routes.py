@@ -20,7 +20,10 @@ GET is JWT (100/min), POST is API Key (1000/min) — Blueprint v2 Section
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from datetime import datetime
+from typing import Optional
+
+from fastapi import Query, APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user, require_api_key
@@ -47,10 +50,15 @@ router = APIRouter(prefix="/services", tags=["Services"])
 async def get_service_metrics(
     request: Request,
     service_id: UUID,
+    limit: int = Query(default=100, ge=1, le=1000),
+    from_: Optional[datetime] = Query(default=None, alias="from"),
+    to: Optional[datetime] = None,
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ) -> ApiResponse[MetricListResponse]:
-    snapshots = MetricSnapshotService(db).list_for_service(service_id)
+    snapshots = MetricSnapshotService(db).list_recent(
+        service_id, limit=limit, start=from_, end=to
+    )
     return ApiResponse[MetricListResponse](
         success=True,
         data=MetricListResponse(
