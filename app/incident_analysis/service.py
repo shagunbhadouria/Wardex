@@ -65,6 +65,10 @@ class IncidentService:
                 {
                     "id": str(remediation.id),
                     "action_type": remediation.action_type,
+                    # BUG-013: expose the three-gate evaluation (R-100).
+                    "gate1_passed": remediation.gate1_passed,
+                    "gate2_passed": remediation.gate2_passed,
+                    "gate3_passed": remediation.gate3_passed,
                     "executed": remediation.executed,
                     "success": remediation.success,
                     "executed_at": remediation.executed_at,
