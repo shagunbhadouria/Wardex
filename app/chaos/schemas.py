@@ -6,12 +6,17 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field
 
 
+# BUG-017/018: bound the scenario length. An unbounded value set a
+# multi-decade Redis TTL; a negative one crashed the call with a 500.
+CHAOS_MAX_DURATION_SECONDS = 3600
+
+
 class ChaosInjectRequest(BaseModel):
     """Request body for POST /chaos/inject."""
 
     scenario: str
     service_id: UUID
-    duration_seconds: int = 60
+    duration_seconds: int = Field(default=60, ge=1, le=CHAOS_MAX_DURATION_SECONDS)
 
 
 class ChaosInjectResponse(BaseModel):
