@@ -17,7 +17,6 @@ What stays on the branch because of this decision:
   `app/incident_analysis/service.py` for the Gate 3 COUNT. It stays
   parked on this branch until Phase 8 review.
 
-<<<<<<< HEAD
 Option 1 chosen. `realtime/`, `shared/events.py` and
 `healing/repository.py` are retained. Phase 8 work on the
 `healing/repository.py` write methods can proceed.
