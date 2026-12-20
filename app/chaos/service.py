@@ -30,7 +30,16 @@ from app.shared.redis_client import redis_client
 
 _CHAOS_KEY_PREFIX = "chaos:scenario:"
 _SCENARIOS = ("high-error-rate", "memory-leak")
-_SNAPSHOT_COUNT = 2
+_SNAPSHOT_COUNT = 3
+
+# Offline IsolationForest scores vs ANOMALY_THRESHOLD (-0.1): point 1 sits
+# just on the normal side, points 2-3 are flagged (-0.155, -0.207), so the
+# 2-snapshot incident confirmation rule is met.
+_MEMORY_LEAK_RAMP = (
+    (55.0, 75.0, 2.0, 600.0),
+    (62.0, 86.0, 6.0, 1300.0),
+    (70.0, 96.0, 12.0, 2400.0),
+)
 
 
 def _key(scenario: str) -> str:
@@ -40,18 +49,19 @@ def _key(scenario: str) -> str:
 def _metric_values(scenario: str, index: int) -> dict[str, Any]:
     if scenario == "high-error-rate":
         return {
-            "cpu_percent": 45.0,
-            "memory_percent": 55.0,
-            "error_rate": 0.8,
-            "api_latency_ms": 250.0,
+            "cpu_percent": 70.0,
+            "memory_percent": 70.0,
+            "error_rate": 15.0,
+            "api_latency_ms": 2500.0,
             "request_count": 100,
         }
-    # memory-leak: steadily climbing memory pressure.
+    # memory-leak: memory climbs with correlated cpu/latency/error rise.
+    cpu, mem, err, lat = _MEMORY_LEAK_RAMP[min(index, len(_MEMORY_LEAK_RAMP) - 1)]
     return {
-        "cpu_percent": 40.0,
-        "memory_percent": 60.0 + (index * 15.0),
-        "error_rate": 0.05,
-        "api_latency_ms": 120.0,
+        "cpu_percent": cpu,
+        "memory_percent": mem,
+        "error_rate": err,
+        "api_latency_ms": lat,
         "request_count": 100,
     }
 
