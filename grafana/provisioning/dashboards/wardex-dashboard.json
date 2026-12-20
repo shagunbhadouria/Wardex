@@ -23,6 +23,11 @@
         "w": 8,
         "x": 0,
         "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
@@ -45,6 +50,11 @@
         "w": 8,
         "x": 8,
         "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
@@ -67,6 +77,11 @@
         "w": 8,
         "x": 16,
         "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
@@ -89,6 +104,11 @@
         "w": 8,
         "x": 0,
         "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
