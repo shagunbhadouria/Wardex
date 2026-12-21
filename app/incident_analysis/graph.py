@@ -202,6 +202,8 @@ def _guard_node(deps: GraphDeps, state: AnalysisState) -> dict:
         incident_id=incident_id,
         supported_claims=len(result.claims),
         rejected_claims=len(result.rejected_claims),
+        rejection_reasons=[r.reason.value for r in result.rejected_claims],
+        rejection_details=[r.detail[:120] for r in result.rejected_claims],
         confidence=result.confidence,
     )
     return {"result": result}
