@@ -32,6 +32,17 @@ _CHAOS_KEY_PREFIX = "chaos:scenario:"
 _SCENARIOS = ("high-error-rate", "memory-leak")
 _SNAPSHOT_COUNT = 3
 
+# Healthy rows ingested before each burst (BUG-030) so the Guard always has a
+# baseline of its own. Scores +0.19 against the real model (normal traffic).
+_WARMUP_COUNT = 3
+_HEALTHY_VALUES: dict[str, Any] = {
+    "cpu_percent": 38.0,
+    "memory_percent": 50.0,
+    "error_rate": 0.1,
+    "api_latency_ms": 120.0,
+    "request_count": 100,
+}
+
 # Offline IsolationForest scores vs ANOMALY_THRESHOLD (-0.1): point 1 sits
 # just on the normal side, points 2-3 are flagged (-0.155, -0.207), so the
 # 2-snapshot incident confirmation rule is met.
@@ -67,14 +78,20 @@ def _metric_values(scenario: str, index: int) -> dict[str, Any]:
 
 
 def _drive_stream(scenario: str, service_id: UUID) -> None:
-    """Ingest a short burst of anomalous snapshots through the real path."""
-    for index in range(_SNAPSHOT_COUNT):
+    """Ingest healthy warm-up rows, then an anomalous burst, via the real path.
+
+    BUG-030: the Guard measures deviation against healthy rows in the last 60
+    minutes. Without its own warm-up a run only passed if an earlier run had
+    left healthy rows behind, so the outcome depended on hidden state.
+    """
+    burst = [_metric_values(scenario, i) for i in range(_SNAPSHOT_COUNT)]
+    for values in [_HEALTHY_VALUES] * _WARMUP_COUNT + burst:
         try:
             db = SessionLocal()
             try:
                 MetricSnapshotService(db).ingest(
                     service_id=service_id,
-                    **_metric_values(scenario, index),
+                    **values,
                 )
             finally:
                 db.close()
