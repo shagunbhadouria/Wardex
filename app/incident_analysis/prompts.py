@@ -117,8 +117,10 @@ def postmortem_messages(
     system = (
         "You write short, factual incident postmortems for engineers. Use "
         "plain text only. Cover: what happened, the evidence, the likely "
-        "cause, what was done, and one concrete follow-up. Never invent "
-        "details that are not in the supplied incident record."
+        "cause, and one concrete follow-up. recommended_action is only a "
+        "proposal. Never say an action was performed or a service was "
+        "restored unless remediation_records shows executed and success "
+        "both true. Never invent details that are not in the record."
     )
     user = "Incident record:\n" + json.dumps(incident, default=str)
     if notes:
