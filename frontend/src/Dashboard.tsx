@@ -102,6 +102,11 @@ export function Dashboard(): React.ReactElement {
     }
   };
 
+  const socketStatus = useDashboardSocket({ getToken, onOpen: handleOpen, onMessage: handleMessage });
+  useEffect(() => {
+    setWsStatus(socketStatus);
+  }, [socketStatus]);
+
   useEffect(() => {
     if (services.length > 0 && !selectedServiceId) {
       setSelectedServiceId(services[0].id);
@@ -114,7 +119,7 @@ export function Dashboard(): React.ReactElement {
     dispatchStepper({ type: "reset" });
   }, [selectedServiceId, reloadMetrics]);
 
-  useDashboardSocket({ getToken, onOpen: handleOpen, onMessage: handleMessage });
+
 
   const activeIncidentIds = new Set(
     incidents.filter((i) => i.status === "open" || i.status === "analyzing" || i.status === "diagnosed").map((i) => i.service_id)
