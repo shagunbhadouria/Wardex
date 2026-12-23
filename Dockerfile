@@ -6,7 +6,7 @@
 # venv wholesale — meaning pytest, mypy, flake8, and pip-audit shipped
 # inside the deployed image. Split into two builder stages so the
 # `production` target only ever inherits from `builder-prod`.
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS builder-prod
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS builder-prod
 
 WORKDIR /build
 
@@ -34,7 +34,7 @@ COPY requirements-dev.txt ./
 RUN pip install --no-cache-dir --user -r requirements-dev.txt
 
 # Stage 3: Test target — full dev/test toolchain, source code, for CI use
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS test
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS test
 
 WORKDIR /app
 
@@ -55,7 +55,7 @@ RUN mkdir -p /app/models
 CMD ["pytest", "app/", "--cov=app", "--cov-report=term-missing"]
 
 # Stage 4: Production — prod dependencies only, no test tooling
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS production
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS production
 
 WORKDIR /app
 
