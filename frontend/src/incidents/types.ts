@@ -9,6 +9,8 @@ export interface Incident {
   confidence_score: number | null;
   anomaly_type: string | null;
   remediation_action: string | null;
+  supported_claims: Record<string, unknown>[] | null;
+  rejected_claims: Record<string, unknown>[] | null;
 }
 
 export interface IncidentDetailResponse {

@@ -17,6 +17,7 @@ interface Props {
 
 export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, healingGates, onResolved }: Props): React.ReactElement | null {
   const [detail, setDetail] = useState<IncidentDetailResponse | null>(null);
+  const [apiGates, setApiGates] = useState<{ gate1: boolean; gate2: boolean; gate3: boolean; executed: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -39,7 +40,20 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
     void (async () => {
       try {
         const data = await apiRequest<IncidentDetailResponse>(`/incidents/${incidentId}`);
-        if (!cancelled) setDetail(data);
+        if (!cancelled) {
+          setDetail(data);
+          const r = (data.remediations ?? [])[0] as Record<string, unknown> | undefined;
+          if (r) {
+            setApiGates({
+              gate1: Boolean(r.gate1_passed),
+              gate2: Boolean(r.gate2_passed),
+              gate3: Boolean(r.gate3_passed),
+              executed: Boolean(r.executed),
+            });
+          } else {
+            setApiGates(null);
+          }
+        }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load");
       } finally {
@@ -54,6 +68,7 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
   if (!incidentId) return null;
 
   const incident = detail?.incident ?? null;
+  const effectiveGates = healingGates ?? apiGates;
   const confidence = incident?.confidence_score ?? null;
   const rootCauseLabel =
     confidence === 0 || confidence === null ? "rule-based fallback, not LLM-verified" : null;
@@ -140,19 +155,38 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
           </div>
 
           <div>
+            <h3 className="text-sm font-heading text-muted mb-1">Claims</h3>
+            <div className="flex gap-2 text-xs mb-2">
+              <span className="rounded-full border border-line px-2 py-1 text-mint">
+                {(incident.supported_claims ?? []).length} supported
+              </span>
+              <span className="rounded-full border border-line px-2 py-1 text-flare">
+                {(incident.rejected_claims ?? []).length} rejected
+              </span>
+            </div>
+            {(incident.rejected_claims ?? []).length > 0 && (
+              <ul className="text-[10px] text-muted space-y-1">
+                {(incident.rejected_claims ?? []).map((c, i) => (
+                  <li key={i}>{String((c as { detail?: string }).detail ?? "")}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div>
             <h3 className="text-sm font-heading text-muted mb-1">Healing gates</h3>
             <div className="flex gap-4">
               {["Gate 1", "Gate 2", "Gate 3"].map((g, idx) => {
                 const passed =
-                  healingGates
-                    ? [healingGates.gate1, healingGates.gate2, healingGates.gate3][idx]
+                  effectiveGates
+                    ? [effectiveGates.gate1, effectiveGates.gate2, effectiveGates.gate3][idx]
                     : [false, false, false][idx];
                 return (
                   <div key={g} className="flex flex-col items-center text-xs text-muted">
                     <IconLock open={!passed} />
                     <span className={passed ? "text-mint" : "text-muted"}>{g}</span>
                     <span className="text-[10px]">
-                      {healingGates?.executed ? "executed: yes" : "executed: no"}
+                      {effectiveGates?.executed ? "executed: yes" : "executed: no"}
                     </span>
                   </div>
                 );
