@@ -112,6 +112,20 @@ Chaos integration tests:
     pytest app/chaos/test_integration.py -o addopts='' -q
     .. 2 passed in 15.00s
 
+## Load test (90 requests, concurrency 10)
+
+Local run inside the `api` container, 90 requests, concurrency 10, against
+the throwaway test database, with a minted admin JWT for the protected
+endpoints:
+
+    /api/v1/services:   p95 = 189 ms
+    /api/v1/incidents:  p95 = 34 ms
+    /api/v1/deployments: p95 = 25 ms
+    /api/v1/services/:id/metrics: p95 = 31 ms
+
+No 429 responses. `/health` p95 on the first burst after the 60 s cache
+expires is about 650 ms (see limitation 051).
+
 ## Chaos scenarios verified end-to-end
 
 - `high-error-rate`: 2 anomalous snapshots ingested, incident created,
