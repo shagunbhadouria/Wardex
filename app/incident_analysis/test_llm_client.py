@@ -102,6 +102,43 @@ def test_max_tokens_comes_from_settings(db_session: Session) -> None:
     assert sent[0]["max_tokens"] == 1234
 
 
+def test_non_string_content_is_unavailable(db_session: Session) -> None:
+    """055: content=null (or any non-string) must be treated as unavailable."""
+    from app.incident_analysis.llm_types import LlmUnavailableError
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": None}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+            },
+        )
+
+    import app.config as cfg
+
+    old_key = cfg.settings.LLM_API_KEY
+    old_base = cfg.settings.LLM_BASE_URL
+    cfg.settings.LLM_API_KEY = "real-key"  # pragma: allowlist secret
+    cfg.settings.LLM_BASE_URL = "https://example.com/v1"  # pragma: allowlist secret
+    cfg.settings.LLM_MAX_RETRIES = 0
+    try:
+        client = LlmClient(
+            db_session, transport=httpx.MockTransport(handler), sleep=lambda x: None
+        )
+        with pytest.raises(LlmUnavailableError):
+            client.complete(
+                stage="analysis",
+                incident_id=None,
+                model_role="smart",
+                messages=[{"role": "user", "content": "hi"}],
+                json_mode=False,
+            )
+    finally:
+        cfg.settings.LLM_API_KEY = old_key
+        cfg.settings.LLM_BASE_URL = old_base
+
+
 def test_no_secrets_in_logs(db_session: Session) -> None:
     from app.incident_analysis.models import LlmCallLog
 
