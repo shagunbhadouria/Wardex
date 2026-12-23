@@ -58,3 +58,29 @@ def test_task_idempotent_redelivery(db_session: Session) -> None:
         with patch.object(db_session, "close", lambda: None):
             result2 = run_incident_analysis.run(str(incident.id))
     assert result2["status"] == "diagnosed"
+
+
+def test_task_stores_claims(db_session: Session) -> None:
+    """029/045: supported and rejected claims are persisted on the incident."""
+    import uuid as _uuid
+
+    svc = ServiceRepository(db_session).create(
+        name=f"t3-{_uuid.uuid4()}", environment="production"
+    )
+    incident = Incident(
+        service_id=svc.id,
+        severity="high",
+        status="open",
+        anomaly_type="cpu_spike",
+    )
+    db_session.add(incident)
+    db_session.commit()
+    db_session.refresh(incident)
+
+    with patch("app.incident_analysis.tasks.SessionLocal", return_value=db_session):
+        with patch.object(db_session, "close", lambda: None):
+            result = run_incident_analysis.run(str(incident.id))
+    assert result["status"] == "diagnosed"
+    db_session.refresh(incident)
+    assert isinstance(incident.supported_claims, list)
+    assert isinstance(incident.rejected_claims, list)

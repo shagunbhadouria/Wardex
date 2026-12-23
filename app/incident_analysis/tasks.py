@@ -128,6 +128,8 @@ def _analyse(db: Session, incident_id: str, incident: Any) -> dict[str, Any]:
         root_cause=result.root_cause,
         confidence_score=result.confidence,
         remediation_action=result.recommended_action.value,
+        supported_claims=[c.as_dict() for c in result.claims],
+        rejected_claims=result.rejected_dicts(),
     )
     logger.info(
         "incident_analysis.completed",
