@@ -5,15 +5,15 @@
   "panels": [
     {
       "type": "stat",
-      "title": "Metrics Ingested (per minute)",
+      "title": "Metrics Ingested (selected range)",
       "datasource": {
         "type": "prometheus",
         "uid": ""
       },
       "targets": [
         {
-          "expr": "rate(sentinelai_metrics_ingested_total{service!=\"unknown\"}[1m])",
-          "legendFormat": "{{service}}",
+          "expr": "sum(increase(sentinelai_metrics_ingested_total{service!=\"unknown\"}[$__range]))",
+          "legendFormat": "total",
           "refId": "A"
         }
       ],
@@ -23,19 +23,24 @@
         "w": 8,
         "x": 0,
         "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
       "type": "stat",
-      "title": "Anomalies Detected (per minute)",
+      "title": "Anomalies Detected (selected range)",
       "datasource": {
         "type": "prometheus",
         "uid": ""
       },
       "targets": [
         {
-          "expr": "rate(sentinelai_anomalies_detected_total{service!=\"unknown\"}[1m])",
-          "legendFormat": "{{service}}",
+          "expr": "sum(increase(sentinelai_anomalies_detected_total{service!=\"unknown\"}[$__range]))",
+          "legendFormat": "total",
           "refId": "A"
         }
       ],
@@ -45,19 +50,24 @@
         "w": 8,
         "x": 8,
         "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
       "type": "stat",
-      "title": "Incidents (status breakdown)",
+      "title": "Incidents Opened (by severity)",
       "datasource": {
         "type": "prometheus",
         "uid": ""
       },
       "targets": [
         {
-          "expr": "sum by (status) (sentinelai_incidents_total{severity!=\"unknown\"})",
-          "legendFormat": "{{status}}",
+          "expr": "sum by (severity) (increase(sentinelai_incidents_total{severity!=\"unknown\"}[$__range]))",
+          "legendFormat": "{{severity}}",
           "refId": "A"
         }
       ],
@@ -67,18 +77,23 @@
         "w": 8,
         "x": 16,
         "y": 0
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
       "type": "stat",
-      "title": "Deployments by Risk",
+      "title": "Deployments Scored by Risk",
       "datasource": {
         "type": "prometheus",
         "uid": ""
       },
       "targets": [
         {
-          "expr": "sentinelai_deployments_scored_total{risk_bucket!=\"unknown\"}",
+          "expr": "sum by (risk_bucket) (increase(sentinelai_deployments_scored_total{risk_bucket!=\"unknown\"}[$__range]))",
           "legendFormat": "{{risk_bucket}}",
           "refId": "A"
         }
@@ -89,6 +104,11 @@
         "w": 8,
         "x": 0,
         "y": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        }
       }
     },
     {
@@ -101,7 +121,7 @@
       "targets": [
         {
           "expr": "histogram_quantile(0.95, sum(rate(sentinelai_llm_call_duration_seconds_bucket[5m])) by (le, stage, success))",
-          "legendFormat": "{{stage}}",
+          "legendFormat": "{{stage}} (success={{success}})",
           "refId": "A"
         }
       ],
@@ -122,7 +142,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (action, executed, success) (sentinelai_healing_actions_total{action!=\"unknown\"})",
+          "expr": "sum by (action, executed, success) (increase(sentinelai_healing_actions_total{action!=\"unknown\"}[$__rate_interval]))",
           "legendFormat": "{{action}} executed={{executed}} success={{success}}",
           "refId": "A"
         }
@@ -182,5 +202,10 @@
   ],
   "schemaVersion": 36,
   "id": null,
-  "version": 1
+  "version": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "10s"
 }

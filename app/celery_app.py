@@ -41,6 +41,14 @@ celery.conf.update(
     task_track_started=True,
     task_time_limit=settings.CELERY_TASK_TIME_LIMIT_SECONDS,
     worker_prefetch_multiplier=1,
+    # BUG-028: a hard-killed worker leaves its acks_late message unacked. Under
+    # Redis it is only redelivered after visibility_timeout (default 1 h), so the
+    # incident would stay `analyzing` and block new incidents for the service.
+    # Must exceed task_time_limit or a slow task would be delivered twice.
+    task_reject_on_worker_lost=True,
+    broker_transport_options={
+        "visibility_timeout": settings.CELERY_TASK_TIME_LIMIT_SECONDS + 60
+    },
 )
 
 

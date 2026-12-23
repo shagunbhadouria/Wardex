@@ -125,6 +125,13 @@ make lint
 make format
 ```
 
+## 🎬 Demo notes
+
+- Use a fresh service for chaos demos; do not reuse a service that already
+  has incidents or remediations.
+- Do not run `pytest` before a demo: it writes to the live database and
+  Prometheus counters.
+
 ---
 
 ## 📁 Repository Structure

@@ -1,0 +1,84 @@
+# Known limitations (open, not fixed)
+
+Reported during the QA pass on `fix/qa-backend`. These are open
+limitations, not fixed. Each item keeps its number for cross-reference
+with the fix plan and the demo runbook.
+
+## Open limitations
+
+- 001 `/health` is unversioned (mounted at `/health`, not under `/api/v1`).
+- 003 Webhook validates query params before the signature.
+- 023 (unverified) LLM calls may continue after the time budget.
+- 024 `anomaly_type` is `"unknown"` for most incidents, mostly from an
+  empty baseline.
+- 025 `pr_review_count` is always 0 on push webhooks.
+- 029 Guard claims and rejection reasons are not stored, so they are lost
+  on reload.
+- 031 An empty baseline rejects every metric claim.
+- 032 That case is mislabelled `insufficient_deviation`.
+- 033 pytest in live containers pollutes the DB and Prometheus.
+- 034 `services.baseline_*` columns are never used.
+- 036 Snapshots stored while the broker is down are never scored.
+- 037 A DB outage returns a generic 500, not 503.
+- 038 Rule-based `root_cause` text is garbled.
+- 039 `llm_calls.error_message` returns raw provider error bodies.
+- 040 Risk bars show global feature importance, identical for every
+  deployment.
+- 041 A blank-name legacy service is listed and selected by default.
+- 042 Add always creates "new-service", fails silently on duplicates, and
+  the list is not shared with the dashboard.
+- 043 React unique-key warning in charts.
+- 044 Incident cards show no service name or time.
+- 045 Incident panel shows 0 supported / 0 rejected and stuck progress
+  when opened later (caused by 029).
+- 046 Healing gates show as not passed after reload.
+- 047 WebSocket token is in the URL and appears in API logs.
+- 048 Postmortem is never shown after Resolve.
+- 050 The outcome write in `resolve()` is dead code and its success logic
+  is wrong.
+- 051 `/health` p95 is about 650 ms on the first burst after the 60 s
+  cache expires.
+- 052 A failed restart is still stored as `executed=true` with
+  `success=NULL`.
+- 053 `chaos/inject` returns a random `scenario_id`, accepts unknown
+  services, and keys state by scenario only.
+- 054 Dashboard status badge never leaves "live" after a disconnect.
+- 055 LLM `content=null` is not handled.
+- 056 `perf_metrics` keeps a window per raw path without limit; p95 raises
+  on one sample.
+- 057 The Celery worker never calls `setup_logging`.
+- 058 Logout does not revoke the refresh token; refresh does not check
+  `is_active`.
+- 059 Healing metric adds a second series for executed actions, so sums
+  over-count.
+- 060 Concurrent creation of a same-named service can return 500.
+- 061 API key is compared with `!=` instead of `hmac.compare_digest`.
+- 062 `.env.example` has duplicate keys (verified).
+- 063 The dashboard is blocked by CORS only when opened on
+  `127.0.0.1:3000`.
+
+## Unverified (from review, not yet confirmed)
+
+- 064 After a graph timeout the abandoned thread may share the DB session.
+- 065 `config.py` defaults differ from `.env.example`; constants are
+  duplicated between `config.py` and `constants.py`.
+- 066 `GET /incidents` and `/deployments` limits and filters are not
+  validated.
+- 067 Duplicate classification code in `detection.py`; ingest fetches the
+  service twice; `seed.py` uses `print()`.
+- 068 An empty baseline still yields citable baseline evidence ids.
+- 069 Weak tests: an always-true assertion in the evidence window test;
+  the chaos inject test checks only that `scenario_id` exists.
+- 070 `README.md` and `CHANGELOG.md` are stale (test count, phase
+  status).
+
+## Fixed (for reference)
+
+- 049 The postmortem claimed an unexecuted restart had run.
+- Task 1 (CI green): flake8, isort, and the missing model training step
+  in CI are fixed (commit on `fix/qa-backend`).
+
+## Also noted
+
+- Health Celery status is cached 60 s.
+- WebSocket token is checked only at connect.

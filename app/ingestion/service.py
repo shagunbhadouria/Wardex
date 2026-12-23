@@ -1,5 +1,7 @@
 """Service layer for the ingestion feature (Blueprint v2 3.2)."""
 
+from datetime import datetime
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -26,6 +28,24 @@ class MetricSnapshotService:
         # checked, since it always returned an empty list regardless.
         self.service_service.get_service_or_404(service_id)
         return self.repo.list_for_service(service_id)
+
+    def list_recent(
+        self,
+        service_id: UUID,
+        *,
+        limit: int,
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+    ) -> list[MetricSnapshot]:
+        """Bounded, newest-first metric list for GET /services/:id/metrics.
+
+        BUG-011: the route used to call list_for_service with no limit
+        control. 404s first if the service doesn't exist (R-78 edge case).
+        """
+        self.service_service.get_service_or_404(service_id)
+        return self.repo.list_recent_for_service(
+            service_id, limit=limit, start=start, end=end
+        )
 
     def ingest(
         self,

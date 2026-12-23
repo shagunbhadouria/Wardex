@@ -708,6 +708,26 @@ anymore.
 
 ## PART 07 — Appendices
 
+### 7.1 — Blueprint deviations (running system)
+
+The running system differs from this Blueprint in these places (recorded,
+not fixed — see `docs/limitations.md` for the open items):
+
+- `/health` is unversioned (mounted at `/health`, not under `/api/v1`).
+- Metric field names are `cpu_percent`, `memory_percent`, `error_rate`,
+  `api_latency_ms`.
+- LLM provider is NVIDIA's OpenAI-compatible API
+  (`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`), not Groq (see the
+  Decision Log row below).
+- Celery `visibility_timeout` = task time limit + 60 s, with
+  `task_reject_on_worker_lost=True`.
+- Correlation Guard baseline uses a 60-minute window
+  (`EVIDENCE_BASELINE_WINDOW_MINUTES`).
+- Frontend scope is a single-page React (Vite) dashboard: Google OAuth
+  login, services rail, metric panel, deployment risk, incident
+  feed/drawer, chaos menu, and a WebSocket for live updates. No separate
+  pages, admin area, or i18n.
+
 ### 7.2 — Decision Log (New Entries)
 
 | Date | Decision | Chosen | Rejected | Reason |
@@ -725,6 +745,8 @@ anymore.
 | Phase 7 (D2) | `/health` service keys | `api, db, redis, celery, llm` | Keeping the Blueprint's literal `groq` key | The probe is provider-neutral (it pings whatever `LLM_BASE_URL` points at), so a provider name would misdescribe it. `llm` reports `not_configured` (no key / documented mock sentinel), `healthy`, or `unhealthy`, cached 60s so continuous container and load-balancer probes do not become external HTTPS calls. `api` is the fifth key: the handler answering the request is itself a liveness signal. Section 2.4's `/health` row is read with `groq` → `llm` and `api` added. |
 
 | Phase 7 (D3) | Frontend / WebSocket scope | Keep the WebSocket broadcast path (`app/realtime/*`, `app/shared/events.py`) on the Phase 7 branch and in Phase 7 scope | Parking those files until a later phase, or stripping event publishing from the pipeline | Author decision (D3). The locked 12-phase list has no frontend/WebSocket phase, yet §2.4 defines WebSocket events; the event emitters are wired into `main.py` and four task/graph modules, so parking them would break the Phase 7 pipeline. No frontend UI is built; only the server-side broadcast path stays. |
+| Phase 7 (rate limit) | Rate limiting fails open during a Redis outage | Serve requests without rate limiting when Redis is down (`swallow_errors=True`) | Failing closed (return 500 for every route) | CR-02 tradeoff: a full Redis outage outranks a temporary loss of rate limiting; limits resume when Redis returns. See `app/shared/rate_limit.py`. |
+| Phase 11 | Celery visibility timeout | `visibility_timeout` = task time limit + 60 s, `task_reject_on_worker_lost=True` | Default 1 h visibility timeout | A hard-killed worker leaves its message unacked; default 1 h would stall incidents for an hour. Must exceed the task time limit to avoid double delivery. See `app/celery_app.py`. |
 
 ### 7.2.1 — Tech Debt Register Additions (Phase 3/4 Audit)
 

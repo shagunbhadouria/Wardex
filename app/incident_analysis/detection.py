@@ -20,6 +20,7 @@ minutes is the smallest rule that still fires on the injected chaos spike.
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -170,6 +171,12 @@ def maybe_open_incident(db: Session, snapshot: MetricSnapshot) -> Optional[str]:
     human can still see it, which is better than losing the incident
     because the broker was briefly down.
     """
+    # Serialize check-then-insert per service (BUG-021). Released when
+    # repository.create commits, so a concurrent worker re-checks and dedupes.
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:sid))"),
+        {"sid": str(snapshot.service_id)},
+    )
     repository = IncidentRepository(db)
     existing = _check_existing_incident(repository, snapshot.service_id)
     if existing is not None:

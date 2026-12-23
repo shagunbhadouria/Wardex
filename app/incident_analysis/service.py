@@ -65,6 +65,10 @@ class IncidentService:
                 {
                     "id": str(remediation.id),
                     "action_type": remediation.action_type,
+                    # BUG-013: expose the three-gate evaluation (R-100).
+                    "gate1_passed": remediation.gate1_passed,
+                    "gate2_passed": remediation.gate2_passed,
+                    "gate3_passed": remediation.gate3_passed,
                     "executed": remediation.executed,
                     "success": remediation.success,
                     "executed_at": remediation.executed_at,
@@ -151,12 +155,26 @@ class IncidentService:
     def _postmortem(self, incident: Incident, notes: Optional[str]) -> str:
         """One LLM call, template fallback on any LLM failure (5.8)."""
         client = self._llm_client or LlmClient(self.db)
+        actions = [
+            {
+                "action_type": row.action_type,
+                "executed": row.executed,
+                "success": row.success,
+            }
+            for row in self.remediations.list_for_incident(
+                incident.id  # type: ignore[arg-type]
+            )
+        ]
+        # Written by code, not the LLM: what was actually done (BUG-049).
+        footer = self._actions_section(actions)
         try:
             result = client.complete(
                 stage=AnalysisStage.POSTMORTEM.value,
                 incident_id=incident.id,  # type: ignore[arg-type]
                 model_role=MODEL_ROLE_SMART,
-                messages=postmortem_messages(self._postmortem_record(incident), notes),
+                messages=postmortem_messages(
+                    self._postmortem_record(incident, actions), notes
+                ),
                 json_mode=False,
             )
         except LlmError as exc:
@@ -165,25 +183,44 @@ class IncidentService:
                 incident_id=str(incident.id),
                 error=str(exc),
             )
-            return self._template_postmortem(incident, notes)
+            return self._template_postmortem(incident, notes) + footer
         text = result.text.strip()
         if not text:
             logger.warn("incident.postmortem_empty", incident_id=str(incident.id))
-            return self._template_postmortem(incident, notes)
-        return text
+            return self._template_postmortem(incident, notes) + footer
+        return text + footer
 
     @staticmethod
-    def _postmortem_record(incident: Incident) -> dict[str, Any]:
+    def _actions_section(actions: list[dict[str, Any]]) -> str:
+        lines = ["", "", "ACTIONS (from the remediation record)"]
+        if not actions:
+            lines.append("No remediation action was recorded.")
+        for action in actions:
+            if not action["executed"]:
+                outcome = "NOT executed"
+            elif action["success"] is None:
+                outcome = "executed, result not yet known"
+            elif action["success"]:
+                outcome = "executed, succeeded"
+            else:
+                outcome = "executed, failed"
+            lines.append(f"- {action['action_type']}: {outcome}")
+        return "\n".join(lines)
+
+    @staticmethod
+    def _postmortem_record(
+        incident: Incident, actions: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         """Only fields a human already sees — no secrets, no raw payloads."""
         return {
             "incident_id": str(incident.id),
             "service_id": str(incident.service_id),
-            "status": incident.status,
             "severity": incident.severity,
             "anomaly_type": incident.anomaly_type,
             "root_cause": incident.root_cause,
             "confidence_score": incident.confidence_score,
             "recommended_action": incident.remediation_action,
+            "remediation_records": actions,
             "detected_at": incident.detected_at,
             "fingerprint": incident.fingerprint,
         }

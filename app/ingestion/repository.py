@@ -95,6 +95,29 @@ class MetricSnapshotRepository:
             query = query.limit(limit)
         return query.all()
 
+    def list_recent_for_service(
+        self,
+        service_id: UUID,
+        *,
+        limit: int,
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+    ) -> list[MetricSnapshot]:
+        """Newest-first snapshots for GET /services/:id/metrics (BUG-011).
+
+        Separate from list_between, which the incident pipeline depends on
+        (ascending order, optional anomaly exclusion). Always bounded by
+        `limit`; start/end are optional inclusive time bounds.
+        """
+        query = self.db.query(MetricSnapshot).filter(
+            MetricSnapshot.service_id == service_id
+        )
+        if start is not None:
+            query = query.filter(MetricSnapshot.recorded_at >= start)
+        if end is not None:
+            query = query.filter(MetricSnapshot.recorded_at <= end)
+        return query.order_by(MetricSnapshot.recorded_at.desc()).limit(limit).all()
+
     def count_anomalous_since(self, service_id: UUID, since: datetime) -> int:
         """Counts anomalous snapshots for a service since a timestamp.
 

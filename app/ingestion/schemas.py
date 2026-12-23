@@ -15,32 +15,33 @@ from math import isfinite
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
+
+PERCENT_MIN = 0.0
+PERCENT_MAX = 100.0
+ERROR_RATE_MAX = 1_000_000.0
+API_LATENCY_MS_MAX = 600_000.0  # 10 minutes; anything above is a bad reading
+POSTGRES_INT_MAX = 2_147_483_647  # metric_snapshots.request_count is INTEGER
 
 
 class MetricSnapshotCreate(BaseModel):
     """Request body for POST /services/:id/metrics.
 
-    Real bug found and fixed during Phase 6 error review, confirmed
-    live before this validator existed: standard JSON forbids
-    Infinity/NaN literals, but Python's own json module (used by many
-    HTTP clients, including Python's requests/httpx under some
-    configurations) will happily emit and parse them, and bare `float`
-    fields accept them with zero complaint from Pydantic by default.
-    An `Infinity` sent as cpu_percent passed this schema, was persisted
-    to Postgres successfully (floats accept it), and then crashed the
-    real Celery scoring task with an unhandled
-    `ValueError: Input X contains infinity` from scikit-learn — after
-    exhausting 3 retries, since the same bad value would fail identically
-    every time (R-31: validation belongs at the boundary, not
-    discovered three retries deep in a background worker).
+    Bug history (both confirmed live, both boundary-validation gaps, R-31):
+    - Phase 6: Infinity/NaN passed bare `float` fields, were persisted, then
+      crashed the Celery scoring task after 3 retries. Fixed by the
+      _reject_non_finite validator below.
+    - Phase 12 QA: finite-but-invalid values were accepted (cpu_percent=150
+      or -5, request_count=-1, api_latency_ms=1e308), which would corrupt
+      Isolation Forest inputs and service baselines. Fixed with the range
+      constraints below. Ranges follow Blueprint 2.3 (cpu/memory 0-100).
     """
 
-    cpu_percent: float
-    memory_percent: float
-    error_rate: float
-    api_latency_ms: float
-    request_count: int = 0
+    cpu_percent: float = Field(ge=PERCENT_MIN, le=PERCENT_MAX)
+    memory_percent: float = Field(ge=PERCENT_MIN, le=PERCENT_MAX)
+    error_rate: float = Field(ge=0, le=ERROR_RATE_MAX)
+    api_latency_ms: float = Field(ge=0, le=API_LATENCY_MS_MAX)
+    request_count: int = Field(default=0, ge=0, le=POSTGRES_INT_MAX)
 
     @field_validator("cpu_percent", "memory_percent", "error_rate", "api_latency_ms")
     @classmethod
