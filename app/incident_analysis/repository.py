@@ -119,6 +119,8 @@ class IncidentRepository:
         root_cause: Optional[str] = None,
         confidence_score: Optional[float] = None,
         remediation_action: Optional[str] = None,
+        supported_claims: Optional[list[dict[str, Any]]] = None,
+        rejected_claims: Optional[list[dict[str, Any]]] = None,
     ) -> Optional[Incident]:
         """Persists a pipeline result. None (no-op) if the row is gone.
 
@@ -141,6 +143,10 @@ class IncidentRepository:
             incident.confidence_score = confidence_score  # type: ignore  # TYPE-002
         if remediation_action is not None:
             incident.remediation_action = remediation_action  # type: ignore  # TYPE-002
+        if supported_claims is not None:
+            incident.supported_claims = supported_claims  # type: ignore  # TYPE-002
+        if rejected_claims is not None:
+            incident.rejected_claims = rejected_claims  # type: ignore  # TYPE-002
         self.db.commit()
         self.db.refresh(incident)
         return incident

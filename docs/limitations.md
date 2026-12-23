@@ -12,8 +12,7 @@ with the fix plan and the demo runbook.
 - 024 `anomaly_type` is `"unknown"` for most incidents, mostly from an
   empty baseline.
 - 025 `pr_review_count` is always 0 on push webhooks.
-- 029 Guard claims and rejection reasons are not stored, so they are lost
-  on reload.
+
 - 031 An empty baseline rejects every metric claim.
 - 032 That case is mislabelled `insufficient_deviation`.
 - 033 pytest in live containers pollutes the DB and Prometheus.
@@ -29,21 +28,17 @@ with the fix plan and the demo runbook.
   the list is not shared with the dashboard.
 - 043 React unique-key warning in charts.
 - 044 Incident cards show no service name or time.
-- 045 Incident panel shows 0 supported / 0 rejected and stuck progress
-  when opened later (caused by 029).
-- 046 Healing gates show as not passed after reload.
+
 - 047 WebSocket token is in the URL and appears in API logs.
 - 048 Postmortem is never shown after Resolve.
 - 050 The outcome write in `resolve()` is dead code and its success logic
   is wrong.
 - 051 `/health` p95 is about 650 ms on the first burst after the 60 s
   cache expires.
-- 052 A failed restart is still stored as `executed=true` with
-  `success=NULL`.
+
 - 053 `chaos/inject` returns a random `scenario_id`, accepts unknown
   services, and keys state by scenario only.
-- 054 Dashboard status badge never leaves "live" after a disconnect.
-- 055 LLM `content=null` is not handled.
+
 - 056 `perf_metrics` keeps a window per raw path without limit; p95 raises
   on one sample.
 - 057 The Celery worker never calls `setup_logging`.
@@ -74,7 +69,13 @@ with the fix plan and the demo runbook.
 
 ## Fixed (for reference)
 
+- 029 Guard claims and rejection reasons are now stored (migration + API + panel).
+- 045 Incident panel shows supported/rejected claims from the stored data.
+- 046 Healing gates are read from the API (remediation row), not only live events.
 - 049 The postmortem claimed an unexecuted restart had run.
+- 052 A failed restart is no longer stored as executed=true.
+- 054 Dashboard status badge follows the socket state.
+- 055 Non-string LLM content is treated as unavailable, so the fallback runs.
 - Task 1 (CI green): flake8, isort, and the missing model training step
   in CI are fixed (commit on `fix/qa-backend`).
 

@@ -28,6 +28,8 @@ class IncidentSummary(BaseModel):
     confidence_score: Optional[float] = None
     anomaly_type: Optional[str] = None
     remediation_action: Optional[str] = None
+    supported_claims: Optional[list[dict[str, Any]]] = None
+    rejected_claims: Optional[list[dict[str, Any]]] = None
 
 
 class IncidentListResponse(BaseModel):

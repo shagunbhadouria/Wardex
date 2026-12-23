@@ -70,6 +70,8 @@ class Incident(Base):
     remediation_action = Column(String(50), nullable=True)
     remediation_success = Column(Boolean, nullable=True)
     postmortem = Column(Text, nullable=True)
+    supported_claims = Column(JSONB, nullable=True)
+    rejected_claims = Column(JSONB, nullable=True)
     detected_at = Column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

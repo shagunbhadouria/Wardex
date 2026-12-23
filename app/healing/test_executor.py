@@ -121,3 +121,12 @@ def test_alert_escalation_is_recorded_as_executed(db_session) -> None:
         db_session, remediation=row, service_name="api"
     ) is True
     assert row.executed is True
+
+
+def test_failed_restart_is_not_recorded_as_executed(db_session) -> None:
+    """052: a restart that did not run must not be stored as executed."""
+    row = _remediation(db_session, "container_restart")
+    with patch("app.healing.executor._restart_container", return_value=False):
+        ok = execute_remediation(db_session, remediation=row, service_name="api")
+    assert ok is False
+    assert row.executed is False

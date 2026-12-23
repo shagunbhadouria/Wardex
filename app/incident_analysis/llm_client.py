@@ -215,6 +215,8 @@ class LlmClient:
         try:
             body = response.json()
             text = body["choices"][0]["message"]["content"]
+            if not isinstance(text, str):
+                raise ValueError("LLM returned non-string content")
             usage = body.get("usage") or {}
             prompt_tokens = int(usage.get("prompt_tokens") or 0)
             completion_tokens = int(usage.get("completion_tokens") or 0)
