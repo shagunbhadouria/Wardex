@@ -24,6 +24,7 @@ from starlette.requests import Request
 
 from app.config import settings
 
+
 class _FailOpenLimiter(Limiter):
     """Limiter that keeps serving when its Redis storage is down (BUG-035).
 

@@ -23,7 +23,9 @@ def test_in_range_duration_accepted(ok):
     assert make(duration_seconds=ok).duration_seconds == ok
 
 
-@pytest.mark.parametrize("bad", [0, -1, -5, CHAOS_MAX_DURATION_SECONDS + 1, 999_999_999])
+@pytest.mark.parametrize(
+    "bad", [0, -1, -5, CHAOS_MAX_DURATION_SECONDS + 1, 999_999_999]
+)
 def test_out_of_range_duration_rejected(bad):
     with pytest.raises(ValidationError):
         make(duration_seconds=bad)

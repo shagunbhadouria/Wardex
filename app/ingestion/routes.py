@@ -18,12 +18,11 @@ GET is JWT (100/min), POST is API Key (1000/min) — Blueprint v2 Section
 /services/:id/metrics only" RBAC row.
 """
 
-from uuid import UUID
-
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
-from fastapi import Query, APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user, require_api_key

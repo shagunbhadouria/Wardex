@@ -106,6 +106,12 @@ jobs:
         # (users table) are the first to depend on it explicitly.
         run: alembic upgrade head
 
+      - name: Train ML Model Artifacts
+        # test_warmup.py (and the anomaly detector at runtime) load the
+        # gitignored models/isolation_forest.joblib, which CI never has on
+        # a fresh checkout. Train it here, before the test step.
+        run: python scripts/train_isolation_forest.py
+
       - name: Run Tests with Coverage
         run: pytest app/ --cov=app --cov-report=term-missing
 
