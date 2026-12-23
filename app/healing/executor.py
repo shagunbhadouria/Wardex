@@ -99,7 +99,7 @@ def execute_remediation(
         logger.warn("healing.unknown_action", action=action)
         ok = False
 
-    remediation.executed = True  # type: ignore[assignment]
+    remediation.executed = bool(ok)  # type: ignore[assignment]
     elapsed = int((datetime.now(timezone.utc) - started).total_seconds())
     remediation.recovery_time_seconds = elapsed  # type: ignore[assignment]
     db.flush()
