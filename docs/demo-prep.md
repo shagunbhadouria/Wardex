@@ -62,6 +62,31 @@ from the `remediations` table (`success = true`).
 `demo-payment-api` so Gate 3 can be demonstrated. Every seeded row
 carries the `[SYNTHETIC DEMO DATA]` marker in the incident root cause.
 
+## Clean demo database (keeps current data)
+
+Do not delete rows or volumes from the development database. Create a
+separate database in the same PostgreSQL container and point a second
+API/worker pair at it:
+
+```bash
+# 1. One-time: create a fresh database (does not touch sentinelai)
+docker exec sentinelai-postgres createdb -U postgres wardex_demo
+# 2. Create the schema in the demo database
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/wardex_demo \
+  docker compose run --rm sentinelai-api alembic upgrade head
+# 3. Seed ONLY the labelled synthetic demo history (`[SYNTHETIC DEMO DATA]`)
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/wardex_demo \
+  docker compose run --rm sentinelai-api python -m app.shared.seed
+# 4. Run demo API/worker on a second port against that database and Redis DB 1
+#    (use a compose override or shell overrides; do not edit .env):
+#    DATABASE_URL=.../wardex_demo, REDIS_URL=redis://redis:6379/1, API port 8001
+# 5. Point the frontend at it: VITE_API_URL=http://localhost:8001
+```
+
+The demo database contains no test services or leftover incidents, and the
+current `sentinelai` database stays untouched. To throw the demo away, drop
+only `wardex_demo`; the main database is unchanged.
+
 ## Backup plan
 
 - If the LLM provider is down, the rule-based fallback
