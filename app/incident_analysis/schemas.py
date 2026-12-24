@@ -30,6 +30,7 @@ class IncidentSummary(BaseModel):
     remediation_action: Optional[str] = None
     supported_claims: Optional[list[dict[str, Any]]] = None
     rejected_claims: Optional[list[dict[str, Any]]] = None
+    postmortem: Optional[str] = None
 
 
 class IncidentListResponse(BaseModel):
