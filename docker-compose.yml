@@ -67,7 +67,10 @@ services:
       - prometheus_multiproc:/tmp/prometheus
     networks:
       - sentinelai-network
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    # Apply pending Alembic migrations on startup so a merge that adds a
+    # migration cannot leave /incidents returning 500 until someone runs
+    # `alembic upgrade head` by hand.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   sentinelai-worker:
     build:

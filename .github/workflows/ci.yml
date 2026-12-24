@@ -12,6 +12,7 @@ on:
         feature/phase-9-prep,
         feature/phase-10-prep,
         feature/phase-11-prep,
+        fix/demo-fixes-and-verification,
       ]
   pull_request:
     branches: [ main, dev ]
