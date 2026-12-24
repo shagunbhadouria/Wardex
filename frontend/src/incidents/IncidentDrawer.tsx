@@ -42,6 +42,16 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
         const data = await apiRequest<IncidentDetailResponse>(`/incidents/${incidentId}`);
         if (!cancelled) {
           setDetail(data);
+          if (data.incident) {
+            onStepper({
+              type: "hydrate",
+              data: {
+                status: data.incident.status,
+                supported_claims: data.incident.supported_claims,
+                rejected_claims: data.incident.rejected_claims,
+              },
+            });
+          }
           const r = (data.remediations ?? [])[0] as Record<string, unknown> | undefined;
           if (r) {
             setApiGates({
@@ -68,6 +78,8 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
   if (!incidentId) return null;
 
   const incident = detail?.incident ?? null;
+  const isResolved = incident?.status === "resolved" || Boolean(incident?.resolved_at);
+  const savedPostmortem = postmortem ?? incident?.postmortem ?? null;
   const effectiveGates = healingGates ?? apiGates;
   const confidence = incident?.confidence_score ?? null;
   const rootCauseLabel =
@@ -82,6 +94,17 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
         { method: "POST", body: JSON.stringify({ notes: notes || undefined }) }
       );
       setPostmortem(res.postmortem);
+      setDetail((prev) => (prev ? { ...prev, incident: res.incident ?? prev.incident } : prev));
+      if (res.incident) {
+        onStepper({
+          type: "hydrate",
+          data: {
+            status: res.incident.status,
+            supported_claims: res.incident.supported_claims,
+            rejected_claims: res.incident.rejected_claims,
+          },
+        });
+      }
       onResolved();
     } catch (e) {
       if (e instanceof ApiError && e.code === "ALREADY_RESOLVED") {
@@ -220,28 +243,36 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
             </table>
           </div>
 
+          {!isResolved && (
+            <div>
+              <h3 className="text-sm font-heading text-muted mb-1">Resolve</h3>
+              <textarea
+                className="w-full rounded-card border border-line bg-panel p-2 text-xs text-text"
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Notes (optional)"
+              />
+              <button
+                type="button"
+                className="mt-2 rounded-card border border-mint text-mint px-3 py-1 text-xs hover:bg-mint hover:text-ink disabled:opacity-50"
+                onClick={() => void handleResolve()}
+                disabled={resolving}
+              >
+                {resolving ? "Resolving..." : "Resolve"}
+              </button>
+              {resolveError && <p className="text-flare text-xs mt-2">{resolveError}</p>}
+            </div>
+          )}
+
           <div>
-            <h3 className="text-sm font-heading text-muted mb-1">Resolve</h3>
-            <textarea
-              className="w-full rounded-card border border-line bg-panel p-2 text-xs text-text"
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Notes (optional)"
-            />
-            <button
-              type="button"
-              className="mt-2 rounded-card border border-mint text-mint px-3 py-1 text-xs hover:bg-mint hover:text-ink disabled:opacity-50"
-              onClick={() => void handleResolve()}
-              disabled={resolving}
-            >
-              {resolving ? "Resolving..." : "Resolve"}
-            </button>
-            {resolveError && <p className="text-flare text-xs mt-2">{resolveError}</p>}
-            {postmortem && (
-              <pre className="mt-3 text-[10px] text-muted whitespace-pre-wrap border border-line rounded-card p-2">
-                {postmortem}
+            <h3 className="text-sm font-heading text-muted mb-1">Postmortem</h3>
+            {savedPostmortem ? (
+              <pre className="text-[10px] text-muted whitespace-pre-wrap border border-line rounded-card p-2">
+                {savedPostmortem}
               </pre>
+            ) : (
+              <p className="text-xs text-muted">No postmortem saved yet.</p>
             )}
           </div>
 

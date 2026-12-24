@@ -26,6 +26,7 @@ const STAGE_INDEX: Record<string, number> = {
 
 export type StepperAction =
   | { type: "reset" }
+  | { type: "hydrate"; data: Record<string, unknown> }
   | { type: "stage"; stage: string; summary?: string }
   | { type: "diagnosed"; data: Record<string, unknown> }
   | { type: "failed" };
@@ -34,6 +35,25 @@ export function stepperReducer(state: StepperState, action: StepperAction): Step
   switch (action.type) {
     case "reset":
       return { ...initialStepperState };
+    case "hydrate": {
+      const supported = Array.isArray(action.data.supported_claims)
+        ? action.data.supported_claims
+        : [];
+      const rejected = Array.isArray(action.data.rejected_claims)
+        ? action.data.rejected_claims
+        : [];
+      const incidentStatus = String(action.data.status ?? "");
+      const complete = incidentStatus === "diagnosed" || incidentStatus === "resolved";
+      const failed = incidentStatus === "failed";
+      const analyzing = incidentStatus === "analyzing";
+      return {
+        activeIndex: complete || failed ? 3 : analyzing ? 1 : 0,
+        status: failed ? "failed" : complete ? "complete" : analyzing ? "running" : "idle",
+        supported: supported.length,
+        rejected: rejected.length,
+        rejectedClaims: rejected,
+      };
+    }
     case "stage": {
       const idx = STAGE_INDEX[action.stage] ?? state.activeIndex;
       const status =
