@@ -59,7 +59,7 @@ user-supplied service name. The socket risk is documented per R-65.
 Status: **implemented** — restart only targets containers labelled
 `wardex.restartable=true` + `wardex.service=<name>`.
 
-## D9 — 047 WebSocket token in API logs (proposal, waiting for approval)
+## D9 — 047 WebSocket token in API logs (approved and implemented)
 
 **Cause (verified in the running container's uvicorn source):**
 `/ws/dashboard` takes the JWT as `?token=` because browsers cannot set an
@@ -68,7 +68,7 @@ handshake log line uses `get_path_with_query_string(scope)`, so each
 accepted or rejected connection writes the full query string (including
 the JWT) to the API log at INFO level.
 
-**Proposed design (auth code not changed until approved):**
+**Approved design (implemented on `fix/demo-fixes-and-verification`):**
 
 1. Move the access token out of the URL and into the
    `Sec-WebSocket-Protocol` handshake header. The browser calls
@@ -80,18 +80,24 @@ the JWT) to the API log at INFO level.
 2. Add defense in depth: redact `token=` and `refresh_token=` query values
    from the uvicorn access/error logger (custom logging filter) so any
    future query-string credential is also masked in logs.
-3. Backward compatibility: accept `?token=` for one deprecation window
-   only if the redaction filter is in place; remove it afterward.
+3. No backward compatibility: the old `?token=` method is removed, not
+   kept as a fallback. The approved conditions require that the server
+   never echoes the token, accepts the fixed `wardex` subprotocol name
+   only, keeps the `/ws/dashboard` URL unchanged, and still rejects
+   missing, invalid, expired, and wrong-type tokens.
 4. Tests: a valid subprotocol connects; a missing, invalid, expired or
-   wrong-type token closes with 1008; the handshake log line contains no
-   token; the redaction filter masks both query parameter names.
+   wrong-type token closes with 1008; a `?token=` connection is rejected;
+   the redaction filter masks both query parameter names.
 
 **Alternative considered:** connect first, then send the token in the first
 JSON message (`{"type":"auth","token":...}`). Rejected as the default
 because it keeps an unauthenticated socket open until the auth message or
 a timeout; the subprotocol approach authenticates before `accept()`.
 
-Status: **waiting for Shagun's approval**. No auth or logging code changed.
+Status: **implemented** (approved by Shagun). The server accepts only the
+fixed `wardex` subprotocol name in its reply, the frontend and smoke
+script send `wardex` plus `wardex.token.<jwt>`, and uvicorn/root loggers
+have the query-secret redaction filter.
 
 ## Phase 7 review items
 

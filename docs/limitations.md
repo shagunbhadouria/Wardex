@@ -26,9 +26,6 @@ with the fix plan and the demo runbook.
 - 041 A blank-name legacy service is listed and selected by default.
 - 043 React unique-key warning in charts.
 
-- 047 WebSocket token is in the URL and appears in API logs. Proposal D9
-  is written in `docs/decisions-pending.md`; auth is unchanged until the
-  owner approves it.
 - 050 The outcome write in `resolve()` is dead code and its success logic
   is wrong.
 - 051 `/health` p95 is about 650 ms on the first burst after the 60 s
@@ -73,6 +70,10 @@ with the fix plan and the demo runbook.
 - 044 Incident rows show the service name, detection time, and a short root
   cause; the anomaly/chaos label is no longer shown.
 - 045 Incident panel shows supported/rejected claims from the stored data.
+- 047 WebSocket token is no longer in the URL. The client sends it in the
+  fixed `wardex.token.<jwt>` subprotocol, the server accepts with the fixed
+  `wardex` name only, the old `?token=` method is removed, and a log filter
+  redacts query-string tokens.
 - 046 Healing gates are read from the API (remediation row), not only live events.
 - 048 The saved postmortem is returned in incident detail and shown in the
   panel; postmortem text uses the service name, not its UUID.
