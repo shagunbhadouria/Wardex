@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { apiRequest } from "../shared/api/client";
 import { ApiError } from "../shared/api/errors";
 
 interface Props {
   services: { id: string; name: string }[];
   selectedServiceId: string | null;
+  incidentPanelOpen?: boolean;
 }
 
 const SCENARIOS = [
@@ -12,12 +13,17 @@ const SCENARIOS = [
   { id: "memory-leak", label: "Memory leak" },
 ];
 
-export function ChaosMenu({ services, selectedServiceId }: Props): React.ReactElement {
+export function ChaosMenu({ services, selectedServiceId, incidentPanelOpen = false }: Props): React.ReactElement {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (incidentPanelOpen) setOpen(false);
+  }, [incidentPanelOpen]);
+
   const inject = async (scenario: string) => {
+    setOpen(false);
     const serviceId = selectedServiceId ?? services[0]?.id;
     if (!serviceId) {
       setMessage("No service selected");

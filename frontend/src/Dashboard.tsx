@@ -127,7 +127,7 @@ export function Dashboard(): React.ReactElement {
 
   return (
     <div className="min-h-screen bg-ink grain">
-      <TopBar wsStatus={wsStatus} services={services} selectedServiceId={selectedServiceId} />
+      <TopBar wsStatus={wsStatus} services={services} selectedServiceId={selectedServiceId} incidentPanelOpen={incidentId !== null} />
       <div className="flex h-[calc(100vh-56px)]">
         <aside className="w-64 border-r border-line p-3 overflow-y-auto">
           <ServicesRail selectedId={selectedServiceId} onSelect={setSelectedServiceId} activeIncidentIds={activeIncidentIds} onCreated={() => void reloadServices()} />

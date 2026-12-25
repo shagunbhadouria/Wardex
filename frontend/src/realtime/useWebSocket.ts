@@ -14,6 +14,8 @@ export interface UseWebSocketOptions {
   onMessage: (message: DashboardMessage) => void;
 }
 
+export const WS_SUBPROTOCOL = "wardex";
+
 export function useDashboardSocket(options: UseWebSocketOptions): ConnectionState["status"] {
   const [state, setState] = useState<ConnectionState>(initialConnectionState);
   const optionsRef = useRef(options);
@@ -31,8 +33,8 @@ export function useDashboardSocket(options: UseWebSocketOptions): ConnectionStat
         return;
       }
       const base = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/^http/, "ws");
-      const wsUrl = `${base}/ws/dashboard?token=${encodeURIComponent(token)}`;
-      const socket = new WebSocket(wsUrl);
+      const wsUrl = `${base}/ws/dashboard`;
+      const socket = new WebSocket(wsUrl, [WS_SUBPROTOCOL, `wardex.token.${token}`]);
 
       socket.onopen = () => {
         setState((prev) => connectionReducer(prev, { type: "open" }));
