@@ -201,9 +201,13 @@ def collect_events(
     """Reads dashboard events on a background thread until `stop` is set."""
 
     def _run() -> None:
-        url = f"{to_ws_url(ws_url)}/ws/dashboard?token={token}"
+        url = f"{to_ws_url(ws_url)}/ws/dashboard"
         try:
-            with connect(url, open_timeout=10) as ws:
+            with connect(
+                url,
+                subprotocols=["wardex", f"wardex.token.{token}"],
+                open_timeout=10,
+            ) as ws:
                 while not stop.is_set():
                     try:
                         raw = ws.recv(timeout=1.0)

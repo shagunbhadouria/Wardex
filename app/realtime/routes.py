@@ -6,14 +6,19 @@ connected clients. Redis is the pub/sub layer because the analysis runs in
 a different process from the API (Blueprint 2.2) — an in-process connection
 registry simply would not see the worker's events.
 
-Authentication: the existing JWT access token, passed as `?token=` because
-browsers cannot set headers on a WebSocket handshake. An invalid or missing
-token is rejected with close code 1008 (policy violation) before anything
-is sent, matching the "authenticate on connect" requirement (5.7).
+Authentication: the existing JWT access token is passed in the
+`Sec-WebSocket-Protocol` handshake header because browsers cannot set an
+`Authorization` header on a WebSocket handshake. The client offers the
+fixed `wardex` protocol and `wardex.token.<jwt>`. The server validates the
+JWT before accepting, accepts with the fixed `wardex` name only (never the
+token), and rejects a missing, invalid, expired or wrong-type token with
+close code 1008 (policy violation) before anything is sent, matching the
+"authenticate on connect" requirement (5.7). The old `?token=` query
+method is not accepted.
 """
 
 import redis.asyncio as aioredis
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.auth import jwt_service
 from app.config import settings
@@ -26,9 +31,24 @@ router = APIRouter(tags=["Realtime"])
 #: RFC 6455 "policy violation" — used for unauthenticated sockets.
 WS_POLICY_VIOLATION = 1008
 
+#: Fixed, non-secret subprotocol the server selects in its handshake reply.
+WS_ACCEPT_SUBPROTOCOL = "wardex"
+
+#: Client subprotocol name that carries the access token.
+WS_TOKEN_SUBPROTOCOL_PREFIX = "wardex.token."
+
 #: How long to wait for one pub/sub message before looping again. Keeps the
 #: task responsive to cancellation/disconnect without busy-waiting.
 SUBSCRIPTION_POLL_SECONDS = 1.0
+
+
+def extract_token(websocket: WebSocket) -> str | None:
+    """Returns the token from the `wardex.token.<jwt>` subprotocol, if any."""
+    protocols: list[str] = websocket.scope.get("subprotocols", [])
+    for protocol in protocols:
+        if protocol.startswith(WS_TOKEN_SUBPROTOCOL_PREFIX):
+            return protocol[len(WS_TOKEN_SUBPROTOCOL_PREFIX):]
+    return None
 
 
 def token_is_valid(token: str | None) -> bool:
@@ -69,16 +89,16 @@ async def stream_events(websocket: WebSocket, pubsub: object) -> None:
 
 
 @router.websocket("/ws/dashboard")
-async def dashboard_events(
-    websocket: WebSocket, token: str | None = Query(default=None)
-) -> None:
+async def dashboard_events(websocket: WebSocket) -> None:
     """Live dashboard stream: anomaly, analysis status, diagnosis, deploys."""
-    if not token_is_valid(token):
+    protocols = websocket.scope.get("subprotocols", [])
+    token = extract_token(websocket)
+    if WS_ACCEPT_SUBPROTOCOL not in protocols or not token_is_valid(token):
         logger.warn("ws.dashboard_unauthorized")
         await websocket.close(code=WS_POLICY_VIOLATION)
         return
 
-    await websocket.accept()
+    await websocket.accept(subprotocol=WS_ACCEPT_SUBPROTOCOL)
     client = aioredis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
     pubsub = client.pubsub()
     try:

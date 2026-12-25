@@ -127,10 +127,10 @@ export function Dashboard(): React.ReactElement {
 
   return (
     <div className="min-h-screen bg-ink grain">
-      <TopBar wsStatus={wsStatus} services={services} selectedServiceId={selectedServiceId} />
+      <TopBar wsStatus={wsStatus} services={services} selectedServiceId={selectedServiceId} incidentPanelOpen={incidentId !== null} />
       <div className="flex h-[calc(100vh-56px)]">
         <aside className="w-64 border-r border-line p-3 overflow-y-auto">
-          <ServicesRail selectedId={selectedServiceId} onSelect={setSelectedServiceId} activeIncidentIds={activeIncidentIds} />
+          <ServicesRail selectedId={selectedServiceId} onSelect={setSelectedServiceId} activeIncidentIds={activeIncidentIds} onCreated={() => void reloadServices()} />
         </aside>
         <main className="flex-1 overflow-y-auto p-4">
           {selectedServiceId ? (
@@ -152,6 +152,7 @@ export function Dashboard(): React.ReactElement {
               <h2 className="text-sm font-heading text-muted mb-2">Incidents</h2>
               <IncidentFeed
                 incidents={incidents}
+                services={services}
                 loading={incLoading}
                 error={incError}
                 selectedId={incidentId}
@@ -176,8 +177,6 @@ export function Dashboard(): React.ReactElement {
         onStepper={dispatchStepper}
         healingGates={incidentId ? healingGatesMap.get(incidentId) ?? null : null}
         onResolved={() => {
-          setIncidentId(null);
-          dispatchStepper({ type: "reset" });
           void reloadIncidents();
         }}
       />

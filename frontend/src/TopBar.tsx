@@ -6,9 +6,10 @@ interface Props {
   wsStatus: "live" | "reconnecting" | "offline";
   services: { id: string; name: string }[];
   selectedServiceId: string | null;
+  incidentPanelOpen?: boolean;
 }
 
-export function TopBar({ wsStatus, services, selectedServiceId }: Props): React.ReactElement {
+export function TopBar({ wsStatus, services, selectedServiceId, incidentPanelOpen = false }: Props): React.ReactElement {
   const { user, logout } = useAuth();
 
   return (
@@ -37,7 +38,7 @@ export function TopBar({ wsStatus, services, selectedServiceId }: Props): React.
         >
           Sign out
         </button>
-        <ChaosMenu services={services} selectedServiceId={selectedServiceId} />
+        <ChaosMenu services={services} selectedServiceId={selectedServiceId} incidentPanelOpen={incidentPanelOpen} />
       </div>
     </header>
   );

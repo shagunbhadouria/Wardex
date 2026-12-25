@@ -26,6 +26,7 @@ from app.incident_analysis.llm_types import MODEL_ROLE_SMART, LlmError
 from app.incident_analysis.models import Incident
 from app.incident_analysis.prompts import postmortem_messages
 from app.incident_analysis.repository import IncidentRepository
+from app.services.repository import ServiceRepository
 from app.shared.errors import ConflictError, NotFoundError
 from app.shared.logging import logger
 
@@ -165,6 +166,14 @@ class IncidentService:
                 incident.id  # type: ignore[arg-type]
             )
         ]
+        service = ServiceRepository(self.db).get_by_id(
+            incident.service_id  # type: ignore[arg-type]
+        )
+        service_name = (
+            str(service.name)
+            if service is not None and service.name
+            else "unknown service"
+        )
         # Written by code, not the LLM: what was actually done (BUG-049).
         footer = self._actions_section(actions)
         try:
@@ -173,7 +182,7 @@ class IncidentService:
                 incident_id=incident.id,  # type: ignore[arg-type]
                 model_role=MODEL_ROLE_SMART,
                 messages=postmortem_messages(
-                    self._postmortem_record(incident, actions), notes
+                    self._postmortem_record(incident, actions, service_name), notes
                 ),
                 json_mode=False,
             )
@@ -183,11 +192,11 @@ class IncidentService:
                 incident_id=str(incident.id),
                 error=str(exc),
             )
-            return self._template_postmortem(incident, notes) + footer
+            return self._template_postmortem(incident, notes, service_name) + footer
         text = result.text.strip()
         if not text:
             logger.warn("incident.postmortem_empty", incident_id=str(incident.id))
-            return self._template_postmortem(incident, notes) + footer
+            return self._template_postmortem(incident, notes, service_name) + footer
         return text + footer
 
     @staticmethod
@@ -209,12 +218,12 @@ class IncidentService:
 
     @staticmethod
     def _postmortem_record(
-        incident: Incident, actions: list[dict[str, Any]]
+        incident: Incident, actions: list[dict[str, Any]], service_name: str
     ) -> dict[str, Any]:
         """Only fields a human already sees — no secrets, no raw payloads."""
         return {
             "incident_id": str(incident.id),
-            "service_id": str(incident.service_id),
+            "service": service_name,
             "severity": incident.severity,
             "anomaly_type": incident.anomaly_type,
             "root_cause": incident.root_cause,
@@ -226,11 +235,13 @@ class IncidentService:
         }
 
     @staticmethod
-    def _template_postmortem(incident: Incident, notes: Optional[str]) -> str:
+    def _template_postmortem(
+        incident: Incident, notes: Optional[str], service_name: str
+    ) -> str:
         lines = [
             "INCIDENT POSTMORTEM",
             f"Incident: {incident.id}",
-            f"Service: {incident.service_id}",
+            f"Service: {service_name}",
             f"Severity: {incident.severity}",
             f"Anomaly type: {incident.anomaly_type or 'unknown'}",
             f"Detected at: {incident.detected_at.isoformat()}",

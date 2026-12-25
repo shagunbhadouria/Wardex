@@ -11,6 +11,7 @@ export interface Incident {
   remediation_action: string | null;
   supported_claims: Record<string, unknown>[] | null;
   rejected_claims: Record<string, unknown>[] | null;
+  postmortem: string | null;
 }
 
 export interface IncidentDetailResponse {

@@ -24,4 +24,24 @@ describe("stepperReducer", () => {
     const s = stepperReducer(initialStepperState, { type: "reset" });
     expect(s).toEqual(initialStepperState);
   });
+  it("hydrates a diagnosed incident from saved claims", () => {
+    const s = stepperReducer(initialStepperState, {
+      type: "hydrate",
+      data: { status: "diagnosed", supported_claims: [{}, {}], rejected_claims: [{}] },
+    });
+    expect(s.activeIndex).toBe(3);
+    expect(s.status).toBe("complete");
+    expect(s.supported).toBe(2);
+    expect(s.rejected).toBe(1);
+  });
+  it("hydrates a resolved incident as complete", () => {
+    const s = stepperReducer(initialStepperState, {
+      type: "hydrate",
+      data: { status: "resolved", supported_claims: [{}], rejected_claims: [] },
+    });
+    expect(s.activeIndex).toBe(3);
+    expect(s.status).toBe("complete");
+    expect(s.supported).toBe(1);
+    expect(s.rejected).toBe(0);
+  });
 });

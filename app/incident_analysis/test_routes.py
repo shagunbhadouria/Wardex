@@ -125,6 +125,16 @@ def test_resolve_incident_returns_response_for_real_incident(
     body = response.json()
     assert body["success"] is True
     assert body["data"]["incident"]["id"] == str(incident.id)
+    assert body["data"]["postmortem"]
+
+    # The saved postmortem must come back in the incident detail, not only in
+    # the resolve response, so the panel can show it after reopening.
+    detail = db_client.get(
+        f"/api/v1/incidents/{incident.id}", headers=_auth_headers()
+    )
+    assert detail.status_code == 200
+    saved = detail.json()["data"]["incident"]
+    assert saved["postmortem"] == body["data"]["postmortem"]
 
 
 def test_resolve_incident_returns_404_for_unknown_id(db_client: TestClient) -> None:
