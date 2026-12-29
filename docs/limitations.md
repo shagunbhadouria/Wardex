@@ -46,6 +46,9 @@ with the fix plan and the demo runbook.
 - 062 `.env.example` has duplicate keys (verified).
 - 063 The dashboard is blocked by CORS only when opened on
   `127.0.0.1:3000`.
+- 071 A CPU-only spike to 97% was not flagged: the Isolation Forest
+  score was about `-0.0036`, above the `-0.1` threshold. The threshold
+  is not changed.
 
 ## Unverified (from review, not yet confirmed)
 
