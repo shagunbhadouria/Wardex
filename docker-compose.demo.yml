@@ -1,0 +1,13 @@
+# Demo database override. Same stack, ports and container names as the base
+# file; it only changes DATABASE_URL for the API and worker so they use the
+# separate `wardex_demo` database.
+#
+# Use:  docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+# Back: docker compose up -d
+services:
+  sentinelai-api:
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/wardex_demo
+  sentinelai-worker:
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/wardex_demo
