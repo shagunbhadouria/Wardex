@@ -26,9 +26,11 @@ class DeploymentRiskScorer:
 
     Outputs a 0-100 risk_score (Blueprint v2 2.3: "XGBoost output,
     0-100") derived from predict_proba's incident-class probability,
-    and a risk_explanation naming the top 3 contributing features
-    (matches the `risk_explanation JSONB` column's documented purpose:
-    "Top 3 contributing features").
+    and a risk_explanation naming the model's top 3 global feature
+    importances (matches the `risk_explanation JSONB` column's documented
+    purpose: "Top 3 contributing features"), each paired with this
+    deployment's feature value. They are not local per-deployment
+    contributions.
     """
 
     def __init__(self, model: xgb.XGBClassifier) -> None:
@@ -60,13 +62,11 @@ class DeploymentRiskScorer:
     def score(self, feature_row: list[float]) -> tuple[float, dict]:
         """Returns (risk_score 0-100, risk_explanation dict).
 
-        risk_explanation lists the top 3 features by this model's
-        global feature_importances_ (gain-based), each paired with this
-        specific deployment's own feature value — global importance
-        tells you which features the model leans on overall; pairing it
-        with the instance's actual value is what makes the explanation
-        specific to THIS deployment rather than a generic model summary
-        repeated on every response.
+        risk_explanation lists the top 3 features by this model's global
+        gain-based `feature_importances_`. The ranking is the same for
+        every deployment; only each feature's `value` is specific to this
+        deployment. These are global model importances, not this
+        deployment's own contribution to its score.
         """
         row = np.array([feature_row])
         probability_incident = float(self._model.predict_proba(row)[0][1])

@@ -315,6 +315,23 @@ def test_narrative_is_marked_unverified() -> None:
     assert _run(_output()).narrative_unverified is True
 
 
+def test_supported_claim_statement_with_unsupported_cause_is_not_copied() -> None:
+    """D5: root_cause comes from validated fields, never claim.statement text."""
+    claim = _claim(
+        statement=(
+            "CPU rose 150% because an unsupported traffic increase caused it"
+        )
+    )
+    result = _run(_output(claim))
+    assert len(result.claims) == 1
+    assert "traffic increase" not in result.root_cause.lower()
+    assert "CPU saturation" not in result.root_cause
+    assert "cpu_percent" in result.root_cause
+    assert "150.00%" in result.root_cause
+    assert "38.00" in result.root_cause
+    assert "95.00" in result.root_cause
+
+
 # --- P7-3: ten genuinely varied outputs -------------------------------------
 
 

@@ -11,7 +11,8 @@ with the fix plan and the demo runbook.
 - 023 (unverified) LLM calls may continue after the time budget.
 - 024 `anomaly_type` is `"unknown"` for most incidents, mostly from an
   empty baseline.
-- 025 `pr_review_count` is always 0 on push webhooks.
+- 025 `pr_review_count` is always 0 on push webhooks; a push payload
+  carries no review data.
 
 - 031 An empty baseline rejects every metric claim.
 - 032 That case is mislabelled `insufficient_deviation`.
@@ -21,8 +22,11 @@ with the fix plan and the demo runbook.
 - 037 A DB outage returns a generic 500, not 503.
 - 038 Rule-based `root_cause` text is garbled.
 - 039 `llm_calls.error_message` returns raw provider error bodies.
-- 040 Risk bars show global feature importance, identical for every
-  deployment.
+- 040 Risk bars show global model feature importance, identical for
+  every deployment; they are not the deployment's own contribution. The
+  UI labels them as global model importance. `lines_changed` is
+  estimated as `files_changed * 35` because push payloads carry no line
+  diff stats, and `pr_review_count` is always 0.
 - 041 A blank-name legacy service is listed and selected by default.
 - 043 React unique-key warning in charts.
 
@@ -46,6 +50,9 @@ with the fix plan and the demo runbook.
 - 062 `.env.example` has duplicate keys (verified).
 - 063 The dashboard is blocked by CORS only when opened on
   `127.0.0.1:3000`.
+- 071 A CPU-only spike to 97% was not flagged: the Isolation Forest
+  score was about `-0.0036`, above the `-0.1` threshold. The threshold
+  is not changed.
 
 ## Unverified (from review, not yet confirmed)
 

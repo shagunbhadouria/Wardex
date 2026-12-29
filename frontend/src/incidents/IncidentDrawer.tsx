@@ -169,7 +169,7 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
           )}
 
           <div>
-            <h3 className="text-sm font-heading text-muted mb-1">Root cause</h3>
+            <h3 className="text-sm font-heading text-muted mb-1">Validated findings</h3>
             <p className="text-sm text-text">{incident.root_cause ?? "Not established"}</p>
             {rootCauseLabel && <p className="text-xs text-amber mt-1">{rootCauseLabel}</p>}
             <p className="text-xs text-muted mt-1">

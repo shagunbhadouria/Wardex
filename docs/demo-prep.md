@@ -48,7 +48,9 @@ Send a GitHub push webhook to
 `/api/v1/deployments/webhook?service_id=<service_uuid>` with the
 `GITHUB_WEBHOOK_SECRET`. The API returns 202 with `risk_score: null`;
 the worker scores the deployment with XGBoost and stores the score and
-the top-3 feature explanation. Show the score and the explanation.
+the top-3 global model importance features, each with this deployment's
+feature value. Show the score and the chart labelled as global model
+importance.
 
 ## Self-healing gate explanation
 
@@ -62,30 +64,48 @@ from the `remediations` table (`success = true`).
 `demo-payment-api` so Gate 3 can be demonstrated. Every seeded row
 carries the `[SYNTHETIC DEMO DATA]` marker in the incident root cause.
 
+Gate 3 counts successes by service, anomaly type, and action. The seed
+writes `cpu_spike` + `container_restart` successes for
+`demo-payment-api`. A chaos run used the same service; only the anomaly
+type differed (`mixed` instead of `cpu_spike`), so Gate 3 blocked that
+incident. The seed is not changed to force a pass.
+
 ## Clean demo database (keeps current data)
 
 Do not delete rows or volumes from the development database. Create a
-separate database in the same PostgreSQL container and point a second
-API/worker pair at it:
+separate database in the same PostgreSQL container and point the same
+API/worker containers at it with a compose override. Inside the container
+the database host is `postgres`, not `localhost`. The base compose file
+hardcodes `DATABASE_URL`, so an environment prefix on the host is ignored;
+pass it with `-e` for one-off commands, or use the override file for the
+running API and worker.
 
 ```bash
 # 1. One-time: create a fresh database (does not touch sentinelai)
 docker exec sentinelai-postgres createdb -U postgres wardex_demo
 # 2. Create the schema in the demo database
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/wardex_demo \
-  docker compose run --rm sentinelai-api alembic upgrade head
+docker compose run --rm --no-deps \
+  -e DATABASE_URL=postgresql://postgres:postgres@postgres:5432/wardex_demo \
+  sentinelai-api alembic upgrade head
 # 3. Seed ONLY the labelled synthetic demo history (`[SYNTHETIC DEMO DATA]`)
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/wardex_demo \
-  docker compose run --rm sentinelai-api python -m app.shared.seed
-# 4. Run demo API/worker on a second port against that database and Redis DB 1
-#    (use a compose override or shell overrides; do not edit .env):
-#    DATABASE_URL=.../wardex_demo, REDIS_URL=redis://redis:6379/1, API port 8001
-# 5. Point the frontend at it: VITE_API_URL=http://localhost:8001
+docker compose run --rm --no-deps \
+  -e DATABASE_URL=postgresql://postgres:postgres@postgres:5432/wardex_demo \
+  sentinelai-api python -m app.shared.seed
+# 4. Point the same API/worker containers at the demo database
+#    (same ports and container names; only DATABASE_URL changes):
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
 ```
 
 The demo database contains no test services or leftover incidents, and the
-current `sentinelai` database stays untouched. To throw the demo away, drop
-only `wardex_demo`; the main database is unchanged.
+current `sentinelai` database stays untouched. To switch back to the normal
+database, run:
+
+```bash
+docker compose up -d
+```
+
+To throw the demo away, drop only `wardex_demo`; the main database is
+unchanged.
 
 ## Backup plan
 

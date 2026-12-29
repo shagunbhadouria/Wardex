@@ -2,6 +2,7 @@ import React from "react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { LoadingState, EmptyState, ErrorState } from "../shared/ui/States";
 import { RadialGauge } from "./RadialGauge";
+import { RISK_BAND_CLASS, riskBand } from "./riskBands";
 import type { TopFeature } from "./types";
 import type { useDeployments } from "./useDeployments";
 
@@ -23,10 +24,14 @@ export function DeploymentRisk({ hook }: Props): React.ReactElement {
       <RadialGauge score={latest.risk_score} />
       <div className="rounded-card border bg-panel p-3">
         <h3 className="text-sm font-heading text-muted mb-2">History</h3>
+        <p className="text-[10px] text-muted mb-2">
+          Bars: global model importance, same for every deployment
+        </p>
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {deployments.map((d) => {
             const features: TopFeature[] = d.risk_explanation?.top_features ?? [];
             const barData = features.map((f) => ({ name: f.feature, value: f.importance }));
+            const band = d.risk_score === null ? null : riskBand(d.risk_score);
             return (
               <div
                 key={d.id}
@@ -35,7 +40,12 @@ export function DeploymentRisk({ hook }: Props): React.ReactElement {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono text-text">{d.commit_sha.slice(0, 7)}</span>
                   <span className="text-muted">{d.author_github}</span>
-                  <span className="font-mono text-flare">
+                  <span
+                    className={`font-mono ${
+                      band === null ? "text-muted" : RISK_BAND_CLASS[band]
+                    }`}
+                    data-risk-band={band ?? "none"}
+                  >
                     {d.risk_score === null ? "—" : d.risk_score.toFixed(0)}
                   </span>
                 </div>
@@ -44,7 +54,7 @@ export function DeploymentRisk({ hook }: Props): React.ReactElement {
                     <BarChart data={barData} layout="vertical" margin={{ left: 0, right: 0 }}>
                       <XAxis type="number" hide />
                       <YAxis type="category" dataKey="name" hide />
-                      <Tooltip />
+                      <Tooltip labelStyle={{ color: "#111827" }} />
                       <Bar dataKey="value" fill="var(--color-cyan)" />
                     </BarChart>
                   </ResponsiveContainer>
