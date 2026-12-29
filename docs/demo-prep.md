@@ -48,7 +48,9 @@ Send a GitHub push webhook to
 `/api/v1/deployments/webhook?service_id=<service_uuid>` with the
 `GITHUB_WEBHOOK_SECRET`. The API returns 202 with `risk_score: null`;
 the worker scores the deployment with XGBoost and stores the score and
-the top-3 feature explanation. Show the score and the explanation.
+the top-3 global model importance features, each with this deployment's
+feature value. Show the score and the chart labelled as global model
+importance.
 
 ## Self-healing gate explanation
 

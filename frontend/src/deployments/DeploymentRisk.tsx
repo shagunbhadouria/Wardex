@@ -23,6 +23,9 @@ export function DeploymentRisk({ hook }: Props): React.ReactElement {
       <RadialGauge score={latest.risk_score} />
       <div className="rounded-card border bg-panel p-3">
         <h3 className="text-sm font-heading text-muted mb-2">History</h3>
+        <p className="text-[10px] text-muted mb-2">
+          Bars: global model importance, same for every deployment
+        </p>
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {deployments.map((d) => {
             const features: TopFeature[] = d.risk_explanation?.top_features ?? [];
