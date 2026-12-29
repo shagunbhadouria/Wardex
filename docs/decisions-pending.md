@@ -31,12 +31,16 @@ Using stacked `feature/phase-N-*` branches; no `dev` branch created.
 
 ## D5 — free-text root cause and recommended action
 
-**Answered by Shagun: keep the text, but mark it unverified.** The
-narrative stays in the incident and is labelled `unverified_narrative`
-when no Guard-supported claim backs it. Healing must read only
-Guard-supported claims, never the narrative text.
-Status: **implemented** — `AnalysisResult.narrative_unverified` is always
-`True`; healing reads Guard-supported claims only.
+**Revised:** the stored/displayed `root_cause` is now built from the
+validated structured fields of supported claims (metric, observed value,
+baseline, deployment id, past incident id). The LLM's free-text
+`root_cause` and each claim's `statement` are not checked by the Guard,
+so they are not copied into the diagnosis. When no claim survives, the
+no-cause / all-rejected text is used. `narrative_unverified` stays `True`
+because claim statements and `recommended_action` remain unchecked. It is
+not shown in the UI. Healing reads Guard-supported claims only.
+Status: **implemented** — see `app/incident_analysis/root_cause.py` and the
+Blueprint v2 §7.2 Decision Log row.
 
 ## D6 — Gate 3 cold start
 

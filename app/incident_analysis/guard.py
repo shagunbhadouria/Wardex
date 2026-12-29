@@ -36,6 +36,7 @@ from app.incident_analysis.evidence import (
     METRIC_EVIDENCE_KIND,
     EvidenceBundle,
 )
+from app.incident_analysis.root_cause import build_root_cause
 
 #: Root cause text used when nothing survives validation. Replacing the
 #: model's narrative is deliberate: showing an LLM's confident cause with
@@ -238,12 +239,14 @@ def apply_guard(
     return AnalysisResult(
         anomaly_type=AnomalyType(anomaly_type),
         severity=Severity(severity),
-        root_cause=output.root_cause,
+        # D5 (revised): built from validated claim fields, never model prose
+        # or claim.statement text, which the Guard does not validate.
+        root_cause=build_root_cause(bundle, supported),
         confidence=confidence,
         recommended_action=output.recommended_action,
         claims=supported,
         rejected_claims=rejected,
         source=source,
-        # D5: a supported claim validates the claim, never this sentence.
+        # The recommendation and claim statements remain unchecked text.
         narrative_unverified=True,
     )
