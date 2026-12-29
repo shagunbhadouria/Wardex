@@ -44,7 +44,7 @@ export function DeploymentRisk({ hook }: Props): React.ReactElement {
                     <BarChart data={barData} layout="vertical" margin={{ left: 0, right: 0 }}>
                       <XAxis type="number" hide />
                       <YAxis type="category" dataKey="name" hide />
-                      <Tooltip />
+                      <Tooltip labelStyle={{ color: "#111827" }} />
                       <Bar dataKey="value" fill="var(--color-cyan)" />
                     </BarChart>
                   </ResponsiveContainer>

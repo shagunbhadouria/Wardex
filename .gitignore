@@ -80,3 +80,6 @@ frontend/.next/
 
 # Redis local dump
 dump.rdb
+
+frontend/.env.local
+frontend/.vite/
