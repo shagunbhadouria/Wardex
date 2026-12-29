@@ -62,6 +62,12 @@ from the `remediations` table (`success = true`).
 `demo-payment-api` so Gate 3 can be demonstrated. Every seeded row
 carries the `[SYNTHETIC DEMO DATA]` marker in the incident root cause.
 
+Gate 3 counts successes by service, anomaly type, and action. The seed
+writes `cpu_spike` + `container_restart` successes for
+`demo-payment-api`. A chaos run used the same service; only the anomaly
+type differed (`mixed` instead of `cpu_spike`), so Gate 3 blocked that
+incident. The seed is not changed to force a pass.
+
 ## Clean demo database (keeps current data)
 
 Do not delete rows or volumes from the development database. Create a
