@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { DeploymentRisk } from "./DeploymentRisk";
+import { riskBand } from "./riskBands";
 import type { useDeployments } from "./useDeployments";
 
 vi.mock("recharts", () => ({
@@ -46,5 +47,28 @@ describe("DeploymentRisk", () => {
   it("labels the feature bars as global model importance", () => {
     render(<DeploymentRisk hook={fakeHook(30)} />);
     expect(screen.getByText(/global model importance/i)).toBeTruthy();
+  });
+
+  it("colors a low score with the mint band", () => {
+    const { container } = render(<DeploymentRisk hook={fakeHook(30)} />);
+    const score = container.querySelector('span[data-risk-band="low"]');
+    expect(score?.className).toContain("text-mint");
+  });
+
+  it("colors a high score with the flare band", () => {
+    const { container } = render(<DeploymentRisk hook={fakeHook(85)} />);
+    const score = container.querySelector('span[data-risk-band="high"]');
+    expect(score?.className).toContain("text-flare");
+  });
+});
+
+describe("riskBand", () => {
+  it("uses the 40 and 70 thresholds", () => {
+    expect(riskBand(0)).toBe("low");
+    expect(riskBand(39.99)).toBe("low");
+    expect(riskBand(40)).toBe("medium");
+    expect(riskBand(69.99)).toBe("medium");
+    expect(riskBand(70)).toBe("high");
+    expect(riskBand(100)).toBe("high");
   });
 });

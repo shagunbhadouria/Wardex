@@ -2,6 +2,7 @@ import React from "react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { LoadingState, EmptyState, ErrorState } from "../shared/ui/States";
 import { RadialGauge } from "./RadialGauge";
+import { RISK_BAND_CLASS, riskBand } from "./riskBands";
 import type { TopFeature } from "./types";
 import type { useDeployments } from "./useDeployments";
 
@@ -30,6 +31,7 @@ export function DeploymentRisk({ hook }: Props): React.ReactElement {
           {deployments.map((d) => {
             const features: TopFeature[] = d.risk_explanation?.top_features ?? [];
             const barData = features.map((f) => ({ name: f.feature, value: f.importance }));
+            const band = d.risk_score === null ? null : riskBand(d.risk_score);
             return (
               <div
                 key={d.id}
@@ -38,7 +40,12 @@ export function DeploymentRisk({ hook }: Props): React.ReactElement {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono text-text">{d.commit_sha.slice(0, 7)}</span>
                   <span className="text-muted">{d.author_github}</span>
-                  <span className="font-mono text-flare">
+                  <span
+                    className={`font-mono ${
+                      band === null ? "text-muted" : RISK_BAND_CLASS[band]
+                    }`}
+                    data-risk-band={band ?? "none"}
+                  >
                     {d.risk_score === null ? "—" : d.risk_score.toFixed(0)}
                   </span>
                 </div>
