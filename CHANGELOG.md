@@ -50,6 +50,7 @@ phases remain (7–12).** Source: `Wardex-Blueprint-v2.md` Sections 4.2-4.3.
 | ML-003 | `author_incident_rate` returns 0.0 for every author until Phase 8 writes `Deployment.outcome` | Open, resolved in Phase 8 |
 | LLM-001 | `MAX_COMPLETION_TOKENS` was a fixed 900, which truncated reasoning-model output | **Resolved (Phase 7)**: now `LLM_MAX_COMPLETION_TOKENS` (default 2000), config not constant, with a test |
 | LLM-002 | A service with fewer than ~13 snapshots had an empty baseline, so every deviation was +0.00% and the Guard rejected all claims | **Resolved (Phase 7)**: baseline now uses the non-anomalous rows before the first anomalous one, with a regression test |
+| API-001 | API hung after a uvicorn auto-reload triggered by a git branch switch: it logged "Waiting for background tasks to complete", accepted connections but did not answer `/health` within 30 s, and recovered after a container restart. The blocking task is not identified. Production shutdown behaviour is untested. | Open |
 
 Not yet verified on a developer machine (could not be run in the build
 environment): `docker compose up` with real containers, and a run of the
