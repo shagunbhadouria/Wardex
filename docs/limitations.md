@@ -53,6 +53,10 @@ with the fix plan and the demo runbook.
 - 071 A CPU-only spike to 97% was not flagged: the Isolation Forest
   score was about `-0.0036`, above the `-0.1` threshold. The threshold
   is not changed.
+- 072 The postmortem is LLM-written and NOT validated by the Correlation
+  Guard. Observed: it named "CPU and memory saturation" as the likely
+  cause when CPU was 62%, and it suggested pod autoscaling although the
+  project has no Kubernetes.
 
 ## Unverified (from review, not yet confirmed)
 
