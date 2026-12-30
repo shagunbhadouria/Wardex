@@ -97,6 +97,7 @@ module = [
     "app.incident_analysis.test_rule_based",
     "app.incident_analysis.test_tasks",
     "app.incident_analysis.test_routes",
+    "app.incident_analysis.test_resolve_outcome",
     "app.healing.test_models",
 ]
 disable_error_code = ["arg-type"]

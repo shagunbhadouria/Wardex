@@ -60,3 +60,41 @@ def test_record_push_invalid_payload_dispatches_nothing(db_session: Session) -> 
         with pytest.raises(ValidationError):
             DeploymentService(db_session).record_push(svc.id, {"head_commit": None})
     task.delay.assert_not_called()
+
+
+def test_record_push_computes_rate_from_prior_deployments_only(
+    db_session: Session,
+) -> None:
+    """1 incident among 10 prior deployments is 0.1; null outcomes count."""
+    from datetime import datetime, timezone
+    from uuid import uuid4
+
+    from app.deployment_risk.repository import DeploymentRepository
+
+    svc = _service(db_session)
+    author = f"push-rate-author-{uuid4()}"
+    repo = DeploymentRepository(db_session)
+    for i in range(10):
+        d = repo.create(
+            service_id=svc.id,
+            commit_sha=str(i) * 40,
+            author_github=author,
+            deployed_at=datetime.now(timezone.utc),
+        )
+        if i == 0:
+            d.outcome = "incident"  # type: ignore[assignment]  # TYPE-002
+    db_session.commit()
+
+    payload = {
+        "head_commit": {
+            "id": "f" * 40,
+            "added": ["a.py"],
+            "modified": ["b.py"],
+        },
+        "sender": {"login": author},
+    }
+    with patch("app.deployment_risk.service.score_deployment") as task:
+        deployment = DeploymentService(db_session).record_push(svc.id, payload)
+
+    assert deployment.author_incident_rate == 0.1
+    task.delay.assert_called_once_with(str(deployment.id))

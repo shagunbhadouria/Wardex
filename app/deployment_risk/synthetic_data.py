@@ -7,8 +7,14 @@ Six features, matching the locked `deployments` table schema exactly
 drop one of the 6; the whole point of the v1->v2 trim (Section 0) was
 committing to exactly these six as defensible.
 
-Ground truth (outcome: success vs. incident) is generated from a
-deliberately simple, explainable rule — large, late-night, poorly-
+Feature 6 (`author_incident_rate`) has the same meaning as in the live
+repository: recorded incidents / all prior deployments for that author
+(a null outcome means "no recorded incident", not "success"). Synthetic
+records carry no author history, so the value is sampled from the same
+0..1 range instead of recomputed per author.
+
+Ground truth (outcome: incident vs. no recorded incident) is generated
+from a deliberately simple, explainable rule — large, late-night, poorly-
 reviewed, high-author-incident-rate changes are riskier — because a
 synthetic dataset generated from an opaque or overly-complex rule would
 let the model "cheat" by learning the generator's own noise rather than
@@ -39,7 +45,7 @@ class SyntheticDeployment:
     deploy_hour: int
     day_of_week: int
     author_incident_rate: float
-    outcome: str  # "success" or "incident"
+    outcome: str  # "incident" or negative class (explicit "success")
 
     def as_feature_row(self) -> list[float]:
         return [

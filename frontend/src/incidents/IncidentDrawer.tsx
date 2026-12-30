@@ -4,6 +4,7 @@ import { ApiError } from "../shared/api/errors";
 import { LoadingState, ErrorState } from "../shared/ui/States";
 import { IconLock } from "../shared/ui/Icons";
 import { stepperReducer, type StepperState } from "./stepperReducer";
+import { gateLabel, gateOutcome, parseGate, type HealingGates } from "./gates";
 import type { Incident, IncidentDetailResponse } from "./types";
 
 interface Props {
@@ -11,13 +12,13 @@ interface Props {
   onClose: () => void;
   stepperState: StepperState;
   onStepper: (action: Parameters<typeof stepperReducer>[1]) => void;
-  healingGates: { gate1: boolean; gate2: boolean; gate3: boolean; executed: boolean } | null;
+  healingGates: HealingGates | null;
   onResolved: () => void;
 }
 
 export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, healingGates, onResolved }: Props): React.ReactElement | null {
   const [detail, setDetail] = useState<IncidentDetailResponse | null>(null);
-  const [apiGates, setApiGates] = useState<{ gate1: boolean; gate2: boolean; gate3: boolean; executed: boolean } | null>(null);
+  const [apiGates, setApiGates] = useState<HealingGates | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -55,10 +56,11 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
           const r = (data.remediations ?? [])[0] as Record<string, unknown> | undefined;
           if (r) {
             setApiGates({
-              gate1: Boolean(r.gate1_passed),
-              gate2: Boolean(r.gate2_passed),
-              gate3: Boolean(r.gate3_passed),
-              executed: Boolean(r.executed),
+              gate1: parseGate(r.gate1_passed),
+              gate2: parseGate(r.gate2_passed),
+              gate3: parseGate(r.gate3_passed),
+              executed: parseGate(r.executed),
+              action_type: typeof r.action_type === "string" ? r.action_type : null,
             });
           } else {
             setApiGates(null);
@@ -200,21 +202,20 @@ export function IncidentDrawer({ incidentId, onClose, stepperState, onStepper, h
             <h3 className="text-sm font-heading text-muted mb-1">Healing gates</h3>
             <div className="flex gap-4">
               {["Gate 1", "Gate 2", "Gate 3"].map((g, idx) => {
-                const passed =
-                  effectiveGates
-                    ? [effectiveGates.gate1, effectiveGates.gate2, effectiveGates.gate3][idx]
-                    : [false, false, false][idx];
+                const passed = effectiveGates
+                  ? [effectiveGates.gate1, effectiveGates.gate2, effectiveGates.gate3][idx]
+                  : null;
+                const label = gateLabel(passed);
                 return (
                   <div key={g} className="flex flex-col items-center text-xs text-muted">
-                    <IconLock open={!passed} />
-                    <span className={passed ? "text-mint" : "text-muted"}>{g}</span>
-                    <span className="text-[10px]">
-                      {effectiveGates?.executed ? "executed: yes" : "executed: no"}
-                    </span>
+                    <IconLock open={passed === true} />
+                    <span className={passed === true ? "text-mint" : "text-muted"}>{g}</span>
+                    <span className="text-[10px]">{label}</span>
                   </div>
                 );
               })}
             </div>
+            <p className="text-[10px] text-muted mt-1">{gateOutcome(effectiveGates)}</p>
           </div>
 
           <div>

@@ -3,7 +3,7 @@ routes validate and call a service; business logic lives here)."""
 
 from datetime import datetime, timezone
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
@@ -45,7 +45,12 @@ class DeploymentService:
         self.service_service.get_service_or_404(service_id)
 
         deploy_hour, day_of_week = compute_time_features()
+        deployment_id = uuid4()
+        rate = self.repo.author_incident_rate(
+            parsed.author_github, exclude_deployment_id=deployment_id
+        )
         deployment = self.repo.create(
+            deployment_id=deployment_id,
             service_id=service_id,
             commit_sha=parsed.commit_sha,
             author_github=parsed.author_github,
@@ -55,7 +60,7 @@ class DeploymentService:
             pr_review_count=0,
             deploy_hour=deploy_hour,
             day_of_week=day_of_week,
-            author_incident_rate=self.repo.author_incident_rate(parsed.author_github),
+            author_incident_rate=rate,
         )
         logger.info(
             "deployment.recorded",

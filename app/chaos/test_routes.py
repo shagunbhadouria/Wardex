@@ -7,14 +7,29 @@ callers — which is the actual security-relevant behavior; scenario
 injection logic (Phase 11) runs in app.chaos.service.
 """
 
+from typing import Generator
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.auth import jwt_service
+from app.database import get_db
 from app.main import app
+from app.services.repository import ServiceRepository
 
 client = TestClient(app)
+
+
+@pytest.fixture()
+def db_client(db_session: Session) -> Generator[TestClient, None, None]:
+    def _override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_get_db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
 
 
 def _admin_headers() -> dict[str, str]:
@@ -25,6 +40,13 @@ def _admin_headers() -> dict[str, str]:
 def _engineer_headers() -> dict[str, str]:
     token = jwt_service.create_access_token(user_id=uuid4(), role="engineer")
     return {"Authorization": f"Bearer {token}"}
+
+
+def _service_id(db_session: Session) -> str:
+    svc = ServiceRepository(db_session).create(
+        name=f"chaos-route-{uuid4()}", environment="production"
+    )
+    return str(svc.id)
 
 
 def test_inject_chaos_rejects_missing_auth() -> None:
@@ -50,12 +72,17 @@ def test_inject_chaos_rejects_non_admin_role() -> None:
     assert response.json()["error"]["code"] == "FORBIDDEN"
 
 
-def test_inject_chaos_returns_response_for_admin() -> None:
-    response = client.post(
+def test_inject_chaos_returns_response_for_admin(
+    db_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chaos.service._drive_stream", lambda *a, **k: None)
+    response = db_client.post(
         "/api/v1/chaos/inject",
         json={
             "scenario": "high-error-rate",
-            "service_id": str(uuid4()),
+            "service_id": _service_id(db_session),
             "duration_seconds": 120,
         },
         headers=_admin_headers(),
@@ -67,13 +94,31 @@ def test_inject_chaos_returns_response_for_admin() -> None:
     assert "started_at" in body["data"]
 
 
-def test_inject_chaos_defaults_duration() -> None:
-    response = client.post(
+def test_inject_chaos_defaults_duration(
+    db_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.chaos.service._drive_stream", lambda *a, **k: None)
+    response = db_client.post(
         "/api/v1/chaos/inject",
-        json={"scenario": "memory-leak", "service_id": str(uuid4())},
+        json={"scenario": "memory-leak", "service_id": _service_id(db_session)},
         headers=_admin_headers(),
     )
     assert response.status_code == 200
+
+
+def test_inject_chaos_rejects_unknown_service(
+    db_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.chaos.service._drive_stream", lambda *a, **k: None)
+    response = db_client.post(
+        "/api/v1/chaos/inject",
+        json={"scenario": "high-error-rate", "service_id": str(uuid4())},
+        headers=_admin_headers(),
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_inject_chaos_rejects_missing_scenario() -> None:

@@ -44,11 +44,13 @@ class DeploymentRiskScorer:
         *,
         random_state: int = 42,
     ) -> "DeploymentRiskScorer":
-        """labels: 1 = incident, 0 = success — binary classification,
-        matching the Blueprint's "0-100 score" framing as a calibrated
-        probability of a bad outcome, not a multi-class rollback/
-        incident/success distinction (outcome tracking for rollback is
-        a separate DB column, not something this model predicts)."""
+        """labels: 1 = recorded incident, 0 = no recorded incident.
+        Binary classification matching the Blueprint's "0-100 score"
+        framing as a calibrated probability of a bad outcome. A null
+        outcome means "no recorded incident", not "success"; the
+        negative class covers both. Not a multi-class rollback/incident/
+        success distinction (outcome tracking for rollback is a separate
+        DB column, not something this model predicts)."""
         model = xgb.XGBClassifier(
             n_estimators=100,
             max_depth=4,

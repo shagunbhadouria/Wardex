@@ -13,7 +13,6 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.deployment_risk.models import Deployment
@@ -40,6 +39,7 @@ class DeploymentRepository:
         commit_sha: str,
         author_github: str,
         deployed_at,
+        deployment_id: Optional[UUID] = None,
         lines_changed: Optional[int] = None,
         files_changed: Optional[int] = None,
         pr_review_count: Optional[int] = None,
@@ -71,6 +71,8 @@ class DeploymentRepository:
             day_of_week=day_of_week,
             author_incident_rate=author_incident_rate,
         )
+        if deployment_id is not None:
+            deployment.id = deployment_id  # type: ignore[assignment]
         self.db.add(deployment)
         self.db.commit()
         self.db.refresh(deployment)
@@ -155,13 +157,17 @@ class DeploymentRepository:
         outcome: str,
         deployment_id: Optional[str] = None,
     ) -> Optional[Deployment]:
-        """Phase 8 resolution logic: mark the deployment a claim blames (P8-5).
+        """Phase 8 resolution logic: mark the deployment a claim names (P8-5).
 
         Only a deployment NAMED by a Guard-supported `recent_deployment`
-        claim is marked. The previous rule ("most recent deployment within
-        24 hours") tagged unrelated deployments as the cause of every
-        incident, which corrupted `author_incident_rate` with innocent
-        deploys. No named deployment means no write — an honest no-op.
+        claim is marked, and only with outcome="incident". The Guard only
+        checks that the deployment exists in the lookback window, so this
+        is a correlation record, not proof that the deployment caused the
+        incident. Resolve never writes "success". The previous rule ("most
+        recent deployment within 24 hours") tagged unrelated deployments as
+        the cause of every incident, which corrupted `author_incident_rate`
+        with innocent deploys. No named deployment means no write — an
+        honest no-op.
         """
         from datetime import timedelta
 
@@ -184,37 +190,36 @@ class DeploymentRepository:
             incident_id=incident_id,
         )
 
-    def author_incident_rate(self, author_github: str) -> float:
+    def author_incident_rate(
+        self,
+        author_github: str,
+        *,
+        exclude_deployment_id: Optional[UUID] = None,
+    ) -> float:
         """Computes the author_incident_rate feature (Blueprint 2.3
-        Feature 6: "computed from author's deploy history") from this
-        author's own past deployments: incidents / total deployments,
+        Feature 6: "computed from author's deploy history").
+
+        Definition: (the author's prior deployments recorded as
+        "incident") / (all the author's prior deployments, including
+        those with a null outcome). A null outcome means "no recorded
+        incident", not "success", and nothing writes to it. The
+        deployment being scored is excluded via `exclude_deployment_id`.
+        Returns 0.0 when the author has no prior deployments.
 
         ML-003 resolved in Phase 8: Deployment.outcome is written by
-        IncidentService.resolve via link_incident_to_outcome().
-
-        excluding the deployment currently being scored (it hasn't
-        happened yet at scoring time).
-
-        Returns 0.0 for an author with no prior deployment history —
-        an honest "no evidence either way" default, not an assumed-safe
-        0.0 that would silently underweight a brand-new author's risk;
-        this is the same neutral-default reasoning as returning None
-        rather than guessing when a metric snapshot has no trained
-        model to score against (app.ingestion.tasks._score).
+        IncidentService.resolve and the analysis task via
+        link_incident_to_outcome(), only for a deployment named by a
+        Guard-supported `recent_deployment` claim (correlation, not proven
+        causation). That writes "incident", never "success".
         """
-        total = (
-            self.db.query(func.count(Deployment.id))
-            .filter(Deployment.author_github == author_github)
-            .filter(Deployment.outcome.isnot(None))
-            .scalar()
+        base = self.db.query(Deployment).filter(
+            Deployment.author_github == author_github
         )
+        if exclude_deployment_id is not None:
+            base = base.filter(Deployment.id != exclude_deployment_id)
+        total = base.count()
         if not total:
             return 0.0
-        incidents = (
-            self.db.query(func.count(Deployment.id))
-            .filter(Deployment.author_github == author_github)
-            .filter(Deployment.outcome == "incident")
-            .scalar()
-        )
-        rate: float = round((incidents or 0) / total, 4)
+        incidents = base.filter(Deployment.outcome == "incident").count()
+        rate: float = round(incidents / total, 4)
         return rate

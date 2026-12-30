@@ -100,7 +100,7 @@ async def deployment_webhook(
 async def list_deployments(
     request: Request,
     service_id: UUID | None = None,
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ) -> ApiResponse[DeploymentListResponse]:

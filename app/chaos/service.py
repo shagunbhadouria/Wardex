@@ -13,9 +13,12 @@ to end. Scenario lifetime/state is stored in Redis with a TTL (P11-3);
 there is no module-level dict and no threading.Timer, so state survives
 across worker processes and restarts until the TTL expires.
 
-Failure modes are non-fatal: a bad scenario name raises ValueError (mapped
-to HTTP 422 by the route); ingestion failures (e.g. unknown service) are
-logged and do not fail injection.
+Failure modes: a bad scenario name raises ValueError (mapped to HTTP 422
+by the route), and an unknown service raises NotFoundError (404). The
+stream runs after the route has been called, so an ingestion error cannot
+be returned to the caller: `_drive_stream` publishes a `chaos_inject_failed`
+event for the dashboard, logs it, and removes the scenario's Redis state so
+it is not shown as active.
 """
 
 import json
@@ -23,8 +26,13 @@ import time
 from typing import Any, Optional
 from uuid import UUID
 
+from sqlalchemy.orm import Session
+
 from app.database import SessionLocal
 from app.ingestion.service import MetricSnapshotService
+from app.services.repository import ServiceRepository
+from app.shared.errors import NotFoundError
+from app.shared.events import CHAOS_INJECT_FAILED, publish_event
 from app.shared.logging import logger
 from app.shared.redis_client import redis_client
 
@@ -102,15 +110,38 @@ def _drive_stream(scenario: str, service_id: UUID) -> None:
                 service_id=str(service_id),
                 error=str(exc),
             )
+            # The request has already returned. Publish the failure so the
+            # dashboard can show it, and clear the scenario state so it is
+            # not shown as active.
+            publish_event(
+                CHAOS_INJECT_FAILED,
+                {
+                    "scenario": scenario,
+                    "service_id": str(service_id),
+                    "error": str(exc),
+                },
+            )
+            redis_client.delete(_key(scenario))
+            return
 
 
-def inject(scenario: str, service_id: UUID, duration_seconds: int) -> dict:
+def inject(
+    scenario: str,
+    service_id: UUID,
+    duration_seconds: int,
+    *,
+    db: Session,
+) -> dict:
     """Start a chaos scenario and return a scenario_id + started_at.
 
-    The returned dict is the ChaosInjectResponse shape.
+    The returned dict is the ChaosInjectResponse shape. Rejects an unknown
+    scenario (ValueError) and an unknown service (NotFoundError) before
+    writing any Redis state.
     """
     if scenario not in _SCENARIOS:
         raise ValueError(f"unknown scenario: {scenario}")
+    if ServiceRepository(db).get_by_id(service_id) is None:
+        raise NotFoundError(message=f"Service {service_id} not found.")
 
     start = time.time()
     end = start + duration_seconds

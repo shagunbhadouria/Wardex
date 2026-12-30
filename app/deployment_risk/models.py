@@ -73,7 +73,8 @@ class Deployment(Base):
     risk_score = Column(Float, nullable=True)
     risk_explanation = Column(JSONB, nullable=True)
 
-    # Outcome tracking — nullable until known.
+    # Outcome tracking — nullable until known. NULL means "no recorded
+    # incident", not "success"; do not write "success" to a null row.
     outcome = Column(String(20), nullable=True)  # success, incident, rollback
 
     # TECH DEBT: DB-003 — RESOLVED. FK constraint is added at the DB

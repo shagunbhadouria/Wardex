@@ -239,3 +239,15 @@ def test_list_deployments_rejects_invalid_service_id(client: TestClient) -> None
         headers=_auth_headers(),
     )
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("limit", [0, 201])
+def test_list_deployments_rejects_out_of_range_limit(
+    client: TestClient, limit: int
+) -> None:
+    response = client.get(
+        "/api/v1/deployments",
+        params={"limit": limit},
+        headers=_auth_headers(),
+    )
+    assert response.status_code == 422

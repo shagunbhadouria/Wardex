@@ -9,10 +9,12 @@ for the full reasoning on failure modes.
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CurrentUser, require_role
 from app.chaos import service as chaos_service
 from app.chaos.schemas import ChaosInjectRequest, ChaosInjectResponse
+from app.database import get_db
 from app.shared.constants import ROLE_ADMIN
 from app.shared.rate_limit import limiter
 from app.shared.types import ApiResponse
@@ -30,6 +32,7 @@ router = APIRouter(prefix="/chaos", tags=["Chaos"])
 async def inject_chaos(
     request: Request,
     payload: ChaosInjectRequest,
+    db: Session = Depends(get_db),
     _current_user: CurrentUser = Depends(require_role(ROLE_ADMIN)),
 ) -> ApiResponse[ChaosInjectResponse]:
     """Starts a chaos scenario. RBAC: admin only, 5/min rate limit.
@@ -42,6 +45,7 @@ async def inject_chaos(
             scenario=payload.scenario,
             service_id=payload.service_id,
             duration_seconds=payload.duration_seconds,
+            db=db,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

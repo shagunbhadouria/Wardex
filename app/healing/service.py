@@ -45,10 +45,6 @@ def evaluate_and_execute(
         row = persist_gate_result(
             db, incident=incident, action_type=action_type, result=result
         )
-        # Phase 9: one increment per gate evaluation. `success=none` means
-        # the outcome is still open; the recovery task records the verdict.
-        record_healing(action_type, bool(result.executed), None)
-
         executed_ok = False
         if result.executed:
             name = service_name
@@ -68,6 +64,12 @@ def evaluate_and_execute(
                 db.flush()
                 schedule_recovery_check(str(row.id))
 
+        # Phase 9: one increment per gate evaluation. `executed` reflects
+        # the row, so an operator-only action is not counted as executed.
+        # `success=none` means the outcome is still open.
+        actual_executed = bool(row.executed)
+        record_healing(action_type, actual_executed, None)
+
         publish_event(
             HEALING_ACTION,
             {
@@ -76,7 +78,7 @@ def evaluate_and_execute(
                 "gate1": result.gate1_passed,
                 "gate2": result.gate2_passed,
                 "gate3": result.gate3_passed,
-                "executed": result.executed,
+                "executed": actual_executed,
             },
         )
         logger.info(
@@ -86,7 +88,7 @@ def evaluate_and_execute(
             gate1=result.gate1_passed,
             gate2=result.gate2_passed,
             gate3=result.gate3_passed,
-            executed=result.executed,
+            executed=actual_executed,
         )
         savepoint.commit()
         return row

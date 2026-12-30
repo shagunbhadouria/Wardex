@@ -60,7 +60,8 @@ def _link_deployment_outcome(db: Session, incident: Any, result: Any) -> None:
     The old rule blamed the most recent deployment within 24 hours for every
     incident, which corrupted `author_incident_rate` with deployments that
     had nothing to do with it. Now: no supported `recent_deployment` claim,
-    no `outcome` write.
+    no `outcome` write. The Guard checks that the deployment exists in the
+    lookback window, so the write records correlation, not proven causation.
     """
     from app.deployment_risk.repository import DeploymentRepository
 
