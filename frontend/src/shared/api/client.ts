@@ -36,6 +36,22 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
+export async function revokeSession(): Promise<void> {
+  const token = refreshToken;
+  try {
+    if (!token) return;
+    await fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: token, revoke: true }),
+    });
+  } catch {
+    // Local sign-out still completes when the server cannot be reached.
+  } finally {
+    clearTokens();
+  }
+}
+
 export function configureAuthFailure(handler: () => void): void {
   authFailureHandler = handler;
 }

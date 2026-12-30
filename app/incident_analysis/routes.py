@@ -14,11 +14,12 @@ against the stub keeps working (R-14) while the contract name works too.
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
 from app.database import get_db
+from app.incident_analysis.enums import IncidentStatus, Severity
 from app.incident_analysis.schemas import (
     IncidentDetail,
     IncidentListResponse,
@@ -41,15 +42,18 @@ router = APIRouter(prefix="/incidents", tags=["Incidents"])
 @limiter.limit("100/minute")
 async def list_incidents(
     request: Request,
-    status: Optional[str] = None,
-    status_filter: Optional[str] = None,
-    severity: Optional[str] = None,
-    limit: int = 50,
+    status: Optional[IncidentStatus] = None,
+    status_filter: Optional[IncidentStatus] = None,
+    severity: Optional[Severity] = None,
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     _current_user=Depends(get_current_user),
 ) -> ApiResponse[IncidentListResponse]:
+    effective_status = status or status_filter
     incidents, total = IncidentService(db).list_incidents(
-        status=status or status_filter, severity=severity, limit=limit
+        status=effective_status.value if effective_status else None,
+        severity=severity.value if severity else None,
+        limit=limit,
     )
     return ApiResponse[IncidentListResponse](
         success=True,

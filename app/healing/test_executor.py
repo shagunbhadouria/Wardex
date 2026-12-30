@@ -115,12 +115,16 @@ def test_unknown_action_is_not_executed(db_session) -> None:
     ) is False
 
 
-def test_alert_escalation_is_recorded_as_executed(db_session) -> None:
-    row = _remediation(db_session, "alert_escalation")
+@pytest.mark.parametrize("action_type", ["alert_escalation", "resource_scale_up"])
+def test_operator_only_actions_are_not_recorded_as_executed(
+    db_session, action_type: str
+) -> None:
+    """Gates passed, but these actions only log. Nothing ran."""
+    row = _remediation(db_session, action_type)
     assert execute_remediation(
         db_session, remediation=row, service_name="api"
-    ) is True
-    assert row.executed is True
+    ) is False
+    assert row.executed is False
 
 
 def test_failed_restart_is_not_recorded_as_executed(db_session) -> None:

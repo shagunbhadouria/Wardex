@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./errors";
-import { apiRequest, clearTokens, setTokens } from "./client";
+import { apiRequest, clearTokens, getAccessToken, revokeSession, setTokens } from "./client";
 
 function mockResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -78,6 +78,31 @@ describe("apiRequest", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(apiRequest("/services")).rejects.toBeInstanceOf(ApiError);
     expect(handler).toHaveBeenCalled();
+  });
+
+  it("revokes the refresh token on logout and clears local tokens", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      mockResponse(200, { success: true, data: { token: "", refresh_token: "" }, error: null, meta: {} })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await revokeSession();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toMatch(/\/auth\/refresh$/);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ refresh_token: "refresh-1", revoke: true });
+    expect(getAccessToken()).toBeNull();
+    expect(sessionStorage.getItem("wardex.access")).toBeNull();
+    expect(sessionStorage.getItem("wardex.refresh")).toBeNull();
+  });
+
+  it("still clears local tokens when the revoke request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
+    await revokeSession();
+    expect(getAccessToken()).toBeNull();
+    expect(sessionStorage.getItem("wardex.refresh")).toBeNull();
   });
 
   it("shows friendly message on 429", async () => {

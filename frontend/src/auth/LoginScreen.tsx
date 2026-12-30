@@ -3,6 +3,7 @@ import { useAuth } from "./AuthContext";
 import { GoogleSignInButton } from "./GoogleSignIn";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
+const ENABLE_TOKEN_LOGIN = import.meta.env.VITE_ENABLE_TOKEN_LOGIN === "true";
 
 export function LoginScreen(): React.ReactElement {
   const { loginWithGoogleCode, loginWithToken } = useAuth();
@@ -43,22 +44,24 @@ export function LoginScreen(): React.ReactElement {
           </div>
         )}
         {busy && <p className="text-muted text-sm mb-4">Signing in...</p>}
-        <div className="border-t border-line pt-4">
-          <label className="block text-xs text-muted mb-2">Developer: paste access token</label>
-          <input
-            className="w-full rounded-card border border-line bg-ink px-3 py-2 text-text font-mono text-sm"
-            value={tokenInput}
-            onChange={(e) => setTokenInput(e.target.value)}
-            placeholder="eyJ..."
-          />
-          <button
-            type="button"
-            className="mt-3 w-full rounded-card border border-mint text-mint px-4 py-2 hover:bg-mint hover:text-ink"
-            onClick={handlePaste}
-          >
-            Use token
-          </button>
-        </div>
+        {ENABLE_TOKEN_LOGIN && (
+          <div className="border-t border-line pt-4">
+            <label className="block text-xs text-muted mb-2">Developer: paste access token</label>
+            <input
+              className="w-full rounded-card border border-line bg-ink px-3 py-2 text-text font-mono text-sm"
+              value={tokenInput}
+              onChange={(e) => setTokenInput(e.target.value)}
+              placeholder="eyJ..."
+            />
+            <button
+              type="button"
+              className="mt-3 w-full rounded-card border border-mint text-mint px-4 py-2 hover:bg-mint hover:text-ink"
+              onClick={handlePaste}
+            >
+              Use token
+            </button>
+          </div>
+        )}
         {error && <p className="text-flare text-sm mt-4">{error}</p>}
       </div>
     </div>

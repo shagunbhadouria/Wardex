@@ -133,17 +133,15 @@ class IncidentService:
         )
         if resolved is None:  # pragma: no cover — row vanished mid-request
             raise NotFoundError(message=f"Incident {incident_id} not found.")
-        # Phase 8: record outcome on the likeliest recent deployment.
+        # Phase 8/P8-5: write only a correlation, never "success". A
+        # restart that later recovered the service does not prove the
+        # deployment caused the incident. Resolve does not invent a row and
+        # does not guess: it links only a deployment NAMED by a
+        # Guard-supported `recent_deployment` claim. The Guard only checked
+        # that the deployment exists in the lookback window, so this link
+        # means correlation, not proven causation.
         try:
-            remediation_ok = bool(
-                incident.remediation_success
-            ) or bool(incident.remediation_action and incident.root_cause)
-            DeploymentRepository(self.db).link_incident_to_outcome(
-                service_id=incident.service_id,  # type: ignore[arg-type]
-                detected_at=incident.detected_at,
-                incident_id=incident_id,
-                outcome="incident" if not remediation_ok else "success",
-            )
+            self._correlate_named_deployment(incident, incident_id)
         except Exception as exc:  # noqa: BLE001 — resolve must not fail on this
             logger.error("incident.outcome_write_failed", error=str(exc))
         logger.info(
@@ -152,6 +150,40 @@ class IncidentService:
             postmortem_chars=len(postmortem),
         )
         return resolved, postmortem
+
+    def _correlate_named_deployment(
+        self, incident: Incident, incident_id: UUID
+    ) -> None:
+        """Link a deployment named by a supported claim, or write nothing.
+
+        Correlation only: the Guard checks that the deployment exists in
+        the lookback window, not that it caused the incident. If no
+        supported `recent_deployment` claim names a deployment, no outcome
+        row is written (never a guessed "success" or a random recent row).
+        """
+        claims = incident.supported_claims or []
+        for claim in claims:
+            if not isinstance(claim, dict):
+                continue
+            if claim.get("claim_type") != "recent_deployment":
+                continue
+            deployment_id = claim.get("deployment_id")
+            if not deployment_id:
+                continue
+            linked = DeploymentRepository(self.db).link_incident_to_outcome(
+                service_id=incident.service_id,  # type: ignore[arg-type]
+                detected_at=incident.detected_at,
+                incident_id=incident_id,
+                outcome="incident",
+                deployment_id=str(deployment_id),
+            )
+            if linked is not None:
+                logger.info(
+                    "incident.deployment_correlated",
+                    incident_id=str(incident_id),
+                    deployment_id=str(deployment_id),
+                )
+            return
 
     def _postmortem(self, incident: Incident, notes: Optional[str]) -> str:
         """One LLM call, template fallback on any LLM failure (5.8)."""

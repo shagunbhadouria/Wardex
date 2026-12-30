@@ -166,3 +166,28 @@ def test_resolve_incident_rejects_invalid_uuid() -> None:
         "/api/v1/incidents/not-a-uuid/resolve", json={}, headers=_auth_headers()
     )
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 201}])
+def test_list_incidents_rejects_out_of_range_limit(params: dict) -> None:
+    response = client.get(
+        "/api/v1/incidents", params=params, headers=_auth_headers()
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"status": "bogus"},
+        {"status_filter": "bogus"},
+        {"severity": "bogus"},
+    ],
+)
+def test_list_incidents_rejects_unknown_status_or_severity(
+    params: dict,
+) -> None:
+    response = client.get(
+        "/api/v1/incidents", params=params, headers=_auth_headers()
+    )
+    assert response.status_code == 422

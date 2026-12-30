@@ -121,3 +121,40 @@ def test_passing_gates_execute_and_publish(db_session: Session) -> None:
     scheduled.assert_called_once_with(str(row.id))
     pub.assert_called_once()
     assert pub.call_args[0][0] == "healing_action"
+
+
+def test_operator_action_keeps_executed_false_in_row_and_event(
+    db_session: Session,
+) -> None:
+    incident = _make_incident(
+        db_session, name="svc-operator", action="alert_escalation"
+    )
+    for _ in range(3):
+        db_session.add(
+            Remediation(
+                incident_id=incident.id,  # type: ignore[arg-type]
+                action_type="alert_escalation",
+                gate1_passed=True,
+                gate2_passed=True,
+                gate3_passed=True,
+                executed=True,
+                success=True,
+            )
+        )
+    db_session.commit()
+
+    with patch("app.healing.service.publish_event", return_value=True) as pub:
+        with patch(
+            "app.healing.service.schedule_recovery_check"
+        ) as scheduled:
+            row = evaluate_and_execute(
+                db_session, incident=incident, service_name="api"
+            )
+    assert row is not None
+    assert row.gate1_passed is True
+    assert row.gate2_passed is True
+    assert row.gate3_passed is True
+    assert row.executed is False
+    scheduled.assert_not_called()
+    payload = pub.call_args[0][1]
+    assert payload["executed"] is False

@@ -13,16 +13,28 @@ import { LoadingState, EmptyState, ErrorState } from "./shared/ui/States";
 import type { MetricPoint } from "./metrics/MetricPanel";
 import { useDashboardSocket } from "./realtime/useWebSocket";
 import { IncidentDrawer } from "./incidents/IncidentDrawer";
+import { parseGate, type HealingGates } from "./incidents/gates";
+
+function gatesFromEvent(data: Record<string, unknown>): HealingGates {
+  return {
+    gate1: parseGate(data.gate1),
+    gate2: parseGate(data.gate2),
+    gate3: parseGate(data.gate3),
+    executed: parseGate(data.executed),
+    action_type: typeof data.action_type === "string" ? data.action_type : null,
+  };
+}
 
 export function Dashboard(): React.ReactElement {
   const { services, reload: reloadServices } = useServices();
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const { metrics, loading: mLoading, error: mError, reload: reloadMetrics, appendPoint } = useMetrics(selectedServiceId);
   const { incidents, loading: incLoading, error: incError, reload: reloadIncidents } = useIncidents();
-  const { deployments, loading: depLoading, error: depError, reload: reloadDeployments, upsert, highlighted } = useDeployments();
+  const { deployments, loading: depLoading, error: depError, reload: reloadDeployments, upsert, highlight, highlighted } = useDeployments();
   const [incidentId, setIncidentId] = useState<string | null>(null);
   const [stepperState, dispatchStepper] = useReducer(stepperReducer, initialStepperState);
-  const [healingGatesMap, setHealingGatesMap] = useState<Map<string, { gate1: boolean; gate2: boolean; gate3: boolean; executed: boolean }>>(new Map());
+  const [healingGatesMap, setHealingGatesMap] = useState<Map<string, HealingGates>>(new Map());
+  const [chaosError, setChaosError] = useState<string | null>(null);
   const [wsStatus, setWsStatus] = useState<"live" | "reconnecting" | "offline">("reconnecting");
   const selectedServiceIdRef = useRef<string | null>(null);
   selectedServiceIdRef.current = selectedServiceId;
@@ -48,12 +60,7 @@ export function Dashboard(): React.ReactElement {
         if (iid) {
           setHealingGatesMap((m) => {
             const n = new Map(m);
-            n.set(iid, {
-              gate1: !!(data as { gate1?: boolean }).gate1,
-              gate2: !!(data as { gate2?: boolean }).gate2,
-              gate3: !!(data as { gate3?: boolean }).gate3,
-              executed: !!(data as { executed?: boolean }).executed,
-            });
+            n.set(iid, gatesFromEvent(data));
             return n;
           });
         }
@@ -65,12 +72,7 @@ export function Dashboard(): React.ReactElement {
         if (iid) {
           setHealingGatesMap((m) => {
             const n = new Map(m);
-            n.set(iid, {
-              gate1: !!(data as { gate1?: boolean }).gate1,
-              gate2: !!(data as { gate2?: boolean }).gate2,
-              gate3: !!(data as { gate3?: boolean }).gate3,
-              executed: !!(data as { executed?: boolean }).executed,
-            });
+            n.set(iid, gatesFromEvent(data));
             return n;
           });
         }
@@ -84,17 +86,17 @@ export function Dashboard(): React.ReactElement {
         break;
       }
       case "deployment_scored": {
-        const dd = data as { deployment_id: string; risk_score: number; top_features?: { feature: string; importance: number; value: number }[] };
-        upsert({
-          id: dd.deployment_id,
-          service_id: selectedServiceIdRef.current ?? "",
-          commit_sha: "scored",
-          author_github: "",
-          risk_score: dd.risk_score,
-          outcome: null,
-          deployed_at: new Date().toISOString(),
-          risk_explanation: { top_features: dd.top_features ?? [] },
-        });
+        const id = (data as { deployment_id?: string }).deployment_id;
+        if (id) {
+          // The event carries no commit/author fields. Refetch the real row
+          // instead of inventing one, then highlight it.
+          void reloadDeployments().then(() => highlight(id));
+        }
+        break;
+      }
+      case "chaos_inject_failed": {
+        const d = data as { scenario?: string; error?: string };
+        setChaosError(`Chaos scenario ${d.scenario ?? "run"} failed: ${d.error ?? "unknown error"}`);
         break;
       }
       default:
@@ -128,6 +130,14 @@ export function Dashboard(): React.ReactElement {
   return (
     <div className="min-h-screen bg-ink grain">
       <TopBar wsStatus={wsStatus} services={services} selectedServiceId={selectedServiceId} incidentPanelOpen={incidentId !== null} />
+      {chaosError && (
+        <div role="alert" className="flex items-center justify-between gap-3 border-b border-line bg-panel px-4 py-2 text-xs text-flare">
+          <span>{chaosError}</span>
+          <button type="button" className="text-muted hover:text-text" onClick={() => setChaosError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
       <div className="flex h-[calc(100vh-56px)]">
         <aside className="w-64 border-r border-line p-3 overflow-y-auto">
           <ServicesRail selectedId={selectedServiceId} onSelect={setSelectedServiceId} activeIncidentIds={activeIncidentIds} onCreated={() => void reloadServices()} />
@@ -165,7 +175,7 @@ export function Dashboard(): React.ReactElement {
             </div>
             <div>
               <h2 className="text-sm font-heading text-muted mb-2">Deployment risk</h2>
-              <DeploymentRisk hook={{ deployments, loading: depLoading, error: depError, reload: reloadDeployments, setDeployments: () => {}, upsert, highlighted }} />
+              <DeploymentRisk hook={{ deployments, loading: depLoading, error: depError, reload: reloadDeployments, setDeployments: () => {}, upsert, highlight, highlighted }} />
             </div>
           </div>
         </main>

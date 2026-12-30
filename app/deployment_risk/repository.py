@@ -155,13 +155,17 @@ class DeploymentRepository:
         outcome: str,
         deployment_id: Optional[str] = None,
     ) -> Optional[Deployment]:
-        """Phase 8 resolution logic: mark the deployment a claim blames (P8-5).
+        """Phase 8 resolution logic: mark the deployment a claim names (P8-5).
 
         Only a deployment NAMED by a Guard-supported `recent_deployment`
-        claim is marked. The previous rule ("most recent deployment within
-        24 hours") tagged unrelated deployments as the cause of every
-        incident, which corrupted `author_incident_rate` with innocent
-        deploys. No named deployment means no write — an honest no-op.
+        claim is marked, and only with outcome="incident". The Guard only
+        checks that the deployment exists in the lookback window, so this
+        is a correlation record, not proof that the deployment caused the
+        incident. Resolve never writes "success". The previous rule ("most
+        recent deployment within 24 hours") tagged unrelated deployments as
+        the cause of every incident, which corrupted `author_incident_rate`
+        with innocent deploys. No named deployment means no write — an
+        honest no-op.
         """
         from datetime import timedelta
 
@@ -190,7 +194,10 @@ class DeploymentRepository:
         author's own past deployments: incidents / total deployments,
 
         ML-003 resolved in Phase 8: Deployment.outcome is written by
-        IncidentService.resolve via link_incident_to_outcome().
+        IncidentService.resolve and the analysis task via
+        link_incident_to_outcome(), only for a deployment named by a
+        Guard-supported `recent_deployment` claim (correlation, not proven
+        causation). Only deployments with a non-null outcome count.
 
         excluding the deployment currently being scored (it hasn't
         happened yet at scoring time).

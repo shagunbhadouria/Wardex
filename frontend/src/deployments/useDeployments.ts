@@ -49,5 +49,5 @@ export function useDeployments() {
     highlight(deployment.id);
   }, [highlight]);
 
-  return { deployments, loading, error, reload: load, setDeployments, upsert, highlighted };
+  return { deployments, loading, error, reload: load, setDeployments, upsert, highlight, highlighted };
 }

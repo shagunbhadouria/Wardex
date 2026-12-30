@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest } from "../shared/api/client";
-import { setTokens, clearTokens, loadTokensFromStorage, configureAuthFailure } from "../shared/api/client";
+import { setTokens, loadTokensFromStorage, configureAuthFailure, revokeSession } from "../shared/api/client";
 import { loadUser, saveUser, decodeJwtPayload } from "./auth";
 import type { User, TokenResponse } from "./types";
 
@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
   }, []);
 
   const logout = useCallback(() => {
-    clearTokens();
+    void revokeSession();
     saveUser(null);
     setUser(null);
   }, []);

@@ -6,13 +6,15 @@ worker, which is root-equivalent on the host, so a container name is NEVER
 built from the user-supplied service name — a service called `postgres`
 must not be able to reach the database container. Only containers labelled
 `wardex.restartable=true` and `wardex.service=<name>` are eligible.
-resource_scale_up: recorded as executed; scaling is an operator
-action in this compose setup (no orchestrator to call).
-alert_escalation: recorded as executed; notification only.
+resource_scale_up: NOT recorded as executed; scaling is an operator
+action in this compose setup (no orchestrator to call). The gates can
+pass, but nothing ran, so `executed` stays False.
+alert_escalation: NOT recorded as executed; notification only. The
+gates can pass, but nothing ran, so `executed` stays False.
 
 Execution failures are logged and returned, never raised: the
-remediations row stays truthful (executed=True, success stays NULL until
-the recovery check decides it — P8-1).
+remediations row stays truthful (executed=True only when an action
+really ran, success stays NULL until the recovery check decides it — P8-1).
 """
 
 from datetime import datetime, timezone
@@ -94,7 +96,9 @@ def execute_remediation(
     if action == "container_restart":
         ok = _restart_container(service_name)
     elif action in ("resource_scale_up", "alert_escalation"):
-        ok = True  # recorded action; no external system to call
+        # Gates passed, but this is an operator action. Nothing ran, so it
+        # must not be stored as executed.
+        ok = False
     else:
         logger.warn("healing.unknown_action", action=action)
         ok = False

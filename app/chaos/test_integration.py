@@ -44,6 +44,7 @@ def _run(scenario: str, db_session: Session) -> None:
                             scenario=scenario,
                             service_id=svc.id,  # type: ignore[arg-type]
                             duration_seconds=5,
+                            db=db_session,
                         )
                         assert result["scenario_id"] == scenario
 

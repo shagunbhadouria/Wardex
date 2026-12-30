@@ -32,6 +32,7 @@ ANALYSIS_STATUS = "analysis_status"
 INCIDENT_DIAGNOSED = "incident_diagnosed"
 DEPLOYMENT_SCORED = "deployment_scored"
 HEALING_ACTION = "healing_action"  # Phase 8: three-gate evaluation result
+CHAOS_INJECT_FAILED = "chaos_inject_failed"  # Phase 11: inject stream failed
 
 DEFAULT_TIMEOUT_SECONDS = 10
 
