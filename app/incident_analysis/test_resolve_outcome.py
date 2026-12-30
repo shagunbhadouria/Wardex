@@ -77,7 +77,7 @@ def test_resolve_links_named_deployment_as_incident_not_success(
     deployment = _deployment(
         db_session, incident, deployed_at=now - timedelta(minutes=10)
     )
-    incident.supported_claims = [_claim(str(deployment.id))]
+    incident.supported_claims = [_claim(str(deployment.id))]  # type: ignore[assignment]
     db_session.flush()
 
     _resolve(db_session, incident)
@@ -116,7 +116,7 @@ def test_resolve_writes_nothing_when_deployment_is_outside_lookback(
     deployment = _deployment(
         db_session, incident, deployed_at=now - timedelta(hours=25)
     )
-    incident.supported_claims = [_claim(str(deployment.id))]
+    incident.supported_claims = [_claim(str(deployment.id))]  # type: ignore[assignment]
     db_session.flush()
 
     _resolve(db_session, incident)
@@ -134,7 +134,7 @@ def test_resolve_writes_nothing_when_claim_names_no_deployment(
     deployment = _deployment(
         db_session, incident, deployed_at=now - timedelta(minutes=10)
     )
-    incident.supported_claims = [_claim(None)]
+    incident.supported_claims = [_claim(None)]  # type: ignore[assignment]
     db_session.flush()
 
     _resolve(db_session, incident)

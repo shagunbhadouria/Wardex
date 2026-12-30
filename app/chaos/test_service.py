@@ -129,15 +129,16 @@ def test_drive_stream_failure_publishes_event_and_clears_state(
             raise RuntimeError("ingest failed")
 
     published: list[tuple[str, dict]] = []
+
+    def _capture(event: str, payload: dict) -> bool:
+        published.append((event, payload))
+        return True
+
     monkeypatch.setattr(chaos_service, "SessionLocal", lambda: FakeDb())
     monkeypatch.setattr(
         chaos_service, "MetricSnapshotService", FailingService
     )
-    monkeypatch.setattr(
-        chaos_service,
-        "publish_event",
-        lambda event, payload: published.append((event, payload)) or True,
-    )
+    monkeypatch.setattr(chaos_service, "publish_event", _capture)
     chaos_service.redis_client.setex(
         chaos_service._key("high-error-rate"), 60, "{}"
     )

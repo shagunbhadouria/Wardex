@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.deployment_risk.model import DeploymentRiskScorer  # noqa: E402
 from app.deployment_risk.synthetic_data import (  # noqa: E402
     FEATURE_NAMES,
+    SyntheticDeployment,
     generate_dataset,
 )
 from app.ml.run_logger import TrainingRun, log_run  # noqa: E402
@@ -34,7 +35,9 @@ XGB_PARAMS = {
 }
 
 
-def _accuracy(scorer: DeploymentRiskScorer, test_data: list) -> float:
+def _accuracy(
+    scorer: DeploymentRiskScorer, test_data: list[SyntheticDeployment]
+) -> float:
     correct = sum(
         (scorer.score(d.as_feature_row())[0] >= RISK_THRESHOLD)
         == (d.outcome == "incident")
@@ -71,6 +74,8 @@ def main() -> None:
     test_data = generate_dataset(n=800, seed=99)
 
     train_rows = [d.as_feature_row() for d in train_data]
+    # 1 = recorded incident. The negative class is "no recorded incident"
+    # (including a null outcome in live data, not only explicit success).
     train_labels = [1 if d.outcome == "incident" else 0 for d in train_data]
     incident_rate = sum(train_labels) / len(train_labels)
     print(

@@ -138,16 +138,56 @@ def test_author_incident_rate_returns_zero_for_unknown_author(
     assert repo.author_incident_rate("nobody_has_deployed_before") == 0.0
 
 
+def test_author_incident_rate_one_incident_among_ten_prior_deployments(
+    db_session: Session,
+) -> None:
+    """1 incident among 10 prior deployments is 0.1, not 1.0.
+
+    Null outcome means no recorded incident. It still counts in the
+    denominator (all prior deployments), and nothing writes to it.
+    """
+    from uuid import uuid4
+
+    svc = ServiceRepository(db_session).create(
+        name=f"deploy-repo-rate-ten-{uuid4()}", environment="production"
+    )
+    repo = DeploymentRepository(db_session)
+    author = f"ten-deploy-author-{uuid4()}"
+    for i in range(10):
+        d = repo.create(
+            service_id=svc.id,
+            commit_sha=str(i) * 40,
+            author_github=author,
+            deployed_at=datetime.now(timezone.utc),
+        )
+        if i == 0:
+            d.outcome = "incident"  # type: ignore[assignment]  # TYPE-002
+    db_session.commit()
+    current = repo.create(
+        service_id=svc.id,
+        commit_sha="z" * 40,
+        author_github=author,
+        deployed_at=datetime.now(timezone.utc),
+    )
+    current.outcome = "incident"  # type: ignore[assignment]  # TYPE-002
+    db_session.commit()
+
+    rate = repo.author_incident_rate(
+        author, exclude_deployment_id=current.id
+    )
+
+    assert rate == 0.1
+
+
 def test_author_incident_rate_computes_ratio_from_history(db_session: Session) -> None:
     svc = ServiceRepository(db_session).create(
         name="deploy-repo-rate-test", environment="production"
     )
     repo = DeploymentRepository(db_session)
 
-    # 1 incident, 3 successes = 25% incident rate — only rows with a
-    # non-null outcome count (matches the DB column's documented
-    # meaning: "success, incident, rollback", nullable until an
-    # outcome is actually known).
+    # 1 incident among 5 prior deployments = 20%. All prior deployments
+    # count in the denominator, including the one with a null outcome. A
+    # null outcome means "no recorded incident", not "success".
     for i, outcome in enumerate(["success", "success", "success", "incident"]):
         d = repo.create(
             service_id=svc.id,
@@ -158,8 +198,8 @@ def test_author_incident_rate_computes_ratio_from_history(db_session: Session) -
         d.outcome = outcome  # type: ignore[assignment]  # TYPE-002
     db_session.commit()
 
-    # Deployment with no outcome yet must not count toward the ratio.
-    repo.create(
+    # Deployment with a null outcome still counts in the denominator.
+    null_outcome = repo.create(
         service_id=svc.id,
         commit_sha="f" * 40,
         author_github="rate-test-author",
@@ -168,7 +208,9 @@ def test_author_incident_rate_computes_ratio_from_history(db_session: Session) -
 
     rate = repo.author_incident_rate("rate-test-author")
 
-    assert rate == 0.25
+    assert rate == 0.2
+    db_session.refresh(null_outcome)
+    assert null_outcome.outcome is None
 
 
 def test_list_all_with_no_filter_returns_all(db_session: Session) -> None:

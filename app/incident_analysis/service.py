@@ -161,7 +161,8 @@ class IncidentService:
         supported `recent_deployment` claim names a deployment, no outcome
         row is written (never a guessed "success" or a random recent row).
         """
-        claims = incident.supported_claims or []
+        raw_claims: Any = incident.supported_claims
+        claims: list[Any] = raw_claims or []
         for claim in claims:
             if not isinstance(claim, dict):
                 continue
